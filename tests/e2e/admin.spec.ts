@@ -1,0 +1,202 @@
+import { expect, test } from "@playwright/test";
+import {
+  cleanupData,
+  createTestAdmin,
+  deleteTestUser,
+  inDays,
+  loginWithMagicLink,
+  registerAdmin,
+  seedConcert,
+  service,
+  slugPrefix,
+  RUN,
+  type TestAdmin,
+} from "./helpers";
+
+let admin: TestAdmin;
+let outsider: TestAdmin;
+
+test.beforeAll(async () => {
+  admin = await createTestAdmin("admin");
+  await registerAdmin(admin.email);
+  outsider = await createTestAdmin("outsider"); // con usuario pero sin estar en administradores
+});
+
+test.afterAll(async () => {
+  await cleanupData();
+  await deleteTestUser(admin);
+  await deleteTestUser(outsider);
+});
+
+test.afterEach(async () => {
+  await service.from("concerts").delete().like("slug", `${slugPrefix}%`);
+  await service.from("concerts").delete().like("artist", `%${RUN}%`);
+});
+
+function localInput(daysAhead: number, time = "19:30") {
+  const d = new Date(Date.now() + daysAhead * 86_400_000);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(d); // AAAA-MM-DD
+  return `${parts}T${time}`;
+}
+
+test.describe("acceso", () => {
+  test("un visitante sin sesion que abre cualquier ruta de /admin llega a la entrada", async ({ page }) => {
+    for (const path of ["/admin", "/admin/conciertos", "/admin/conciertos/nuevo", "/admin/newsletter"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/admin\/login/);
+      await expect(page.getByRole("heading", { name: "Panel de administración" })).toBeVisible();
+    }
+  });
+
+  test("pedir entrada con un correo no autorizado muestra el mismo mensaje que con uno autorizado y no da acceso", async ({
+    page,
+  }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("Correo de administración").fill(`${outsider.email}`);
+    await page.getByRole("button", { name: "Enviarme el enlace" }).click();
+    const unauthorizedMessage = await page.getByRole("status").first().textContent();
+    expect(unauthorizedMessage).toContain("Si ese correo tiene acceso");
+
+    await page.goto("/admin/login");
+    await page.getByLabel("Correo de administración").fill(admin.email);
+    await page.getByRole("button", { name: "Enviarme el enlace" }).click();
+    await expect(page.getByRole("status").first()).toContainText("Si ese correo tiene acceso");
+
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
+  test("un enlace de entrada invalido vuelve a la entrada con un mensaje", async ({ page }) => {
+    await page.goto("/auth/confirm?token_hash=invalido&type=magiclink");
+    await expect(page).toHaveURL(/\/admin\/login\?error=enlace/);
+    await expect(page.getByRole("alert")).toContainText("venció o ya se usó");
+  });
+
+  test("un usuario con sesion que no esta en administradores no entra al panel", async ({ page }) => {
+    await loginWithMagicLink(page, outsider.email);
+    await page.goto("/admin/conciertos/nuevo");
+    await expect(page).toHaveURL(/\/admin\/login/);
+  });
+
+  test("un enlace valido abre la sesion y lleva al panel", async ({ page }) => {
+    await loginWithMagicLink(page, admin.email);
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("heading", { name: "Panel de administración" })).toBeVisible();
+  });
+});
+
+test.describe("conciertos: crear, editar y borrar", () => {
+  test("la administradora crea un concierto con todos los datos y lo ve en la agenda publica sin esperar", async ({ page }) => {
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos/nuevo");
+    const artist = `Trio Prueba ${RUN}`;
+    await page.getByLabel("Artista o ensamble").fill(artist);
+    await page.getByLabel("Una o dos líneas sobre el concierto").fill("Tres instrumentos, una conversación.");
+    await page.getByLabel(/Día y hora/).fill(localInput(2));
+    await page.getByLabel("Lugar").fill("Sala de Pruebas");
+    await page.getByLabel(/Enlace a entradas/).fill("https://example.com/entradas");
+    await page.getByRole("button", { name: "Guardar concierto" }).click();
+    await expect(page).toHaveURL(/\/admin\/conciertos\?guardado=1/);
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: artist })).toBeVisible();
+  });
+
+  test("editar un concierto cambia la agenda publica y no cambia su direccion", async ({ page }) => {
+    const concert = await seedConcert("editar", { startsAt: inDays(2), artist: `Antes ${RUN}` });
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos");
+    await page.getByRole("link", { name: new RegExp(`Editar.*Antes ${RUN}`) }).click();
+    await page.getByLabel("Artista o ensamble").fill(`Despues ${RUN}`);
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/guardado=1/);
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: `Despues ${RUN}` })).toBeVisible();
+    await expect(page.getByRole("heading", { name: `Antes ${RUN}` })).toHaveCount(0);
+    const { data } = await service.from("concerts").select("slug").eq("slug", concert.slug);
+    expect(data).toHaveLength(1);
+    await page.goto(`/conciertos/${concert.slug}`);
+    await expect(page.getByRole("heading", { level: 1, name: `Despues ${RUN}` })).toBeVisible();
+  });
+
+  test("borrar un concierto pide confirmacion: cancelar no cambia nada y confirmar lo quita y su ficha deja de existir", async ({
+    page,
+  }) => {
+    const concert = await seedConcert("borrar", { startsAt: inDays(2), artist: `Borrable ${RUN}` });
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos");
+    await page.getByRole("link", { name: new RegExp(`Editar.*Borrable ${RUN}`) }).click();
+
+    await page.getByRole("button", { name: "Eliminar concierto" }).click();
+    await page.getByRole("button", { name: "Cancelar" }).click();
+    const { data: stillThere } = await service.from("concerts").select("id").eq("id", concert.id);
+    expect(stillThere).toHaveLength(1);
+
+    await page.getByRole("button", { name: "Eliminar concierto" }).click();
+    await page.getByRole("button", { name: "Sí, eliminar" }).click();
+    await expect(page).toHaveURL(/borrado=1/);
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: `Borrable ${RUN}` })).toHaveCount(0);
+    const response = await page.goto(`/conciertos/${concert.slug}`);
+    expect(response?.status()).toBe(404);
+  });
+
+  test("un resumen de mas de 280 caracteres se rechaza con un mensaje claro y conserva lo escrito", async ({ page }) => {
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos/nuevo");
+    await page.getByLabel("Artista o ensamble").fill(`Largo ${RUN}`);
+    await page.getByLabel("Una o dos líneas sobre el concierto").fill("x".repeat(281));
+    await page.getByLabel(/Día y hora/).fill(localInput(2));
+    await page.getByLabel("Lugar").fill("Sala");
+    await page.getByRole("button", { name: "Guardar concierto" }).click();
+    await expect(page.getByText(/hasta 280 caracteres/).first()).toBeVisible();
+    await expect(page.getByLabel("Artista o ensamble")).toHaveValue(`Largo ${RUN}`);
+    await expect(page).toHaveURL(/conciertos\/nuevo/);
+  });
+
+  test("una fecha ya pasada se acepta, para cargar conciertos atrasados", async ({ page }) => {
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos/nuevo");
+    await page.getByLabel("Artista o ensamble").fill(`Atrasado ${RUN}`);
+    await page.getByLabel("Una o dos líneas sobre el concierto").fill("Ya pasó.");
+    await page.getByLabel(/Día y hora/).fill(localInput(-30));
+    await page.getByLabel("Lugar").fill("Sala");
+    await page.getByRole("button", { name: "Guardar concierto" }).click();
+    await expect(page).toHaveURL(/guardado=1/);
+  });
+
+  test("marcar un concierto como recomendado desmarca el anterior", async ({ page }) => {
+    const first = await seedConcert("rec1", { startsAt: inDays(2), isFeatured: true, artist: `Primero ${RUN}` });
+    const second = await seedConcert("rec2", { startsAt: inDays(3), artist: `Segundo ${RUN}` });
+    await loginWithMagicLink(page, admin.email);
+    await page.goto(`/admin/conciertos/${second.id}`);
+    await page.getByLabel(/Recomendado de la semana/).check();
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+    await expect(page).toHaveURL(/guardado=1/);
+    const { data } = await service.from("concerts").select("id, is_featured").in("id", [first.id, second.id]);
+    const byId = Object.fromEntries((data ?? []).map((r) => [r.id, r.is_featured]));
+    expect(byId[first.id]).toBe(false);
+    expect(byId[second.id]).toBe(true);
+  });
+});
+
+test.describe("lista de suscriptores (CSV)", () => {
+  test("sin sesion de administracion no entrega la lista", async ({ request }) => {
+    const response = await request.get("/admin/suscriptores/export", { maxRedirects: 0 });
+    expect([302, 307, 308, 401]).toContain(response.status());
+    expect(response.headers()["content-type"] ?? "").not.toContain("text/csv");
+  });
+
+  test("con sesion de administracion entrega un CSV con la cabecera y los correos", async ({ page }) => {
+    await service.from("subscribers").insert({ email: `e2e-${RUN}-csv@example.com` });
+    await loginWithMagicLink(page, admin.email);
+    const response = await page.request.get("/admin/suscriptores/export");
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("text/csv");
+    const body = await response.text();
+    expect(body.startsWith("email\r\n")).toBe(true);
+    expect(body).toContain(`e2e-${RUN}-csv@example.com`);
+  });
+});
