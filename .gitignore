@@ -1,0 +1,16 @@
+.context/compound-engineering/
+
+# dependencias y compilacion
+node_modules
+.next
+out
+next-env.d.ts
+*.tsbuildinfo
+
+# claves locales
+.env*.local
+.env
+
+# pruebas
+playwright-report
+test-results
