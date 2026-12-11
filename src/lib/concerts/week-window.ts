@@ -1,0 +1,126 @@
+// Unico lugar donde se define "la semana" y se formatean fechas (KTD5).
+// Toda fecha del sitio pasa por aqui para no mezclar la hora del servidor con la de Valdivia.
+
+export const TIME_ZONE = "America/Santiago";
+export const WINDOW_DAYS = 7;
+
+const partsFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export type SantiagoParts = {
+  date: string; // AAAA-MM-DD
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+};
+
+/** Fecha y hora de un instante, vistas desde Santiago. */
+export function santiagoParts(instant: Date): SantiagoParts {
+  const values: Record<string, string> = {};
+  for (const part of partsFormatter.formatToParts(instant)) {
+    values[part.type] = part.value;
+  }
+  const year = Number(values.year);
+  const month = Number(values.month);
+  const day = Number(values.day);
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    year,
+    month,
+    day,
+    hour: Number(values.hour),
+    minute: Number(values.minute),
+  };
+}
+
+/** Primer instante en que el calendario de Santiago marca el dia dado (medianoche, o el salto de horario). */
+function startOfSantiagoDay(year: number, month: number, day: number): Date {
+  // Santiago esta en UTC-3 o UTC-4, asi que su medianoche cae entre las 02:00 y las 05:00 UTC.
+  const target = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  for (let hour = 2; hour <= 5; hour++) {
+    const candidate = new Date(Date.UTC(year, month - 1, day, hour));
+    if (
+      santiagoParts(candidate).date === target &&
+      santiagoParts(new Date(candidate.getTime() - 1)).date !== target
+    ) {
+      return candidate;
+    }
+  }
+  throw new Error(`No se pudo calcular el inicio del dia ${target} en ${TIME_ZONE}`);
+}
+
+/** Los 7 dias desde el comienzo de hoy en Santiago: [start, end). */
+export function getWeekWindow(now: Date = new Date()): { start: Date; end: Date } {
+  const today = santiagoParts(now);
+  const start = startOfSantiagoDay(today.year, today.month, today.day);
+  // Date.UTC normaliza el desborde de dia/mes; solo se usa como calendario.
+  const later = new Date(Date.UTC(today.year, today.month - 1, today.day + WINDOW_DAYS));
+  const end = startOfSantiagoDay(later.getUTCFullYear(), later.getUTCMonth() + 1, later.getUTCDate());
+  return { start, end };
+}
+
+export function inWeekWindow(startsAt: Date, now: Date = new Date()): boolean {
+  const { start, end } = getWeekWindow(now);
+  return startsAt >= start && startsAt < end;
+}
+
+/** Verdadero si el concierto ya empezo. */
+export function hasPassed(startsAt: Date, now: Date = new Date()): boolean {
+  return startsAt.getTime() < now.getTime();
+}
+
+const dayFormatter = new Intl.DateTimeFormat("es-CL", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+const timeFormatter = new Intl.DateTimeFormat("es-CL", {
+  timeZone: TIME_ZONE,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** Ej.: "viernes 17 de julio". */
+export function formatConcertDay(startsAt: Date): string {
+  return dayFormatter.format(startsAt);
+}
+
+/** Ej.: "19:30". */
+export function formatConcertTime(startsAt: Date): string {
+  return timeFormatter.format(startsAt);
+}
+
+/** Valor para un input datetime-local ("AAAA-MM-DDTHH:mm") en hora de Santiago. */
+export function toSantiagoInputValue(instant: Date): string {
+  const p = santiagoParts(instant);
+  return `${p.date}T${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+}
+
+/** Convierte "AAAA-MM-DDTHH:mm" (hora de Santiago) en el instante real. Devuelve null si no es valido. */
+export function fromSantiagoInputValue(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59) return null;
+  // Se prueban los dos desfases posibles de Santiago y se queda el que reproduce la hora pedida.
+  for (const offsetHours of [3, 4]) {
+    const candidate = new Date(Date.UTC(year, month - 1, day, hour + offsetHours, minute));
+    const parts = santiagoParts(candidate);
+    if (parts.date === match.slice(1, 4).join("-") && parts.hour === hour && parts.minute === minute) {
+      return candidate;
+    }
+  }
+  return null;
+}
