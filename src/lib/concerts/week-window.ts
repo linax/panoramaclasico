@@ -94,12 +94,18 @@ const timeFormatter = new Intl.DateTimeFormat("es-CL", {
 
 /** Ej.: "viernes 17 de julio". */
 export function formatConcertDay(startsAt: Date): string {
-  return dayFormatter.format(startsAt);
+  return dayFormatter.format(startsAt).replace(",", "");
 }
 
 /** Ej.: "19:30". */
 export function formatConcertTime(startsAt: Date): string {
   return timeFormatter.format(startsAt);
+}
+
+/** Ej.: "Viernes 17 de julio, 19:30 h" (para textos fuera de la pagina, como el newsletter). */
+export function formatConcertWhen(startsAt: Date): string {
+  const day = formatConcertDay(startsAt);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatConcertTime(startsAt)} h`;
 }
 
 /** Valor para un input datetime-local ("AAAA-MM-DDTHH:mm") en hora de Santiago. */

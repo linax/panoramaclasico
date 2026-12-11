@@ -15,6 +15,30 @@ export async function getWeekConcerts(now: Date = new Date()): Promise<Concert[]
   return (data as ConcertRow[]).map(toConcert);
 }
 
+/** Todos los conciertos (futuros y pasados) para el panel. */
+export async function getAllConcerts(): Promise<Concert[]> {
+  const { data, error } = await createPublicClient()
+    .from("concerts")
+    .select(CONCERT_COLUMNS)
+    .order("starts_at", { ascending: true });
+  if (error) throw new Error(`No se pudieron leer los conciertos: ${error.message}`);
+  return (data as ConcertRow[]).map(toConcert);
+}
+
+export async function getConcertById(id: string): Promise<Concert | null> {
+  const { data, error } = await createPublicClient().from("concerts").select(CONCERT_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`No se pudo leer el concierto: ${error.message}`);
+  return data ? toConcert(data as ConcertRow) : null;
+}
+
+/** Conciertos por id, en el orden de la agenda. Ignora los ids que ya no existen. */
+export async function getConcertsByIds(ids: string[]): Promise<Concert[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await createPublicClient().from("concerts").select(CONCERT_COLUMNS).in("id", ids);
+  if (error) throw new Error(`No se pudieron leer los conciertos: ${error.message}`);
+  return (data as ConcertRow[]).map(toConcert);
+}
+
 /** Ficha de un concierto por su direccion. Devuelve null si no existe. Sigue disponible cuando ya paso (R6). */
 export async function getConcertBySlug(slug: string): Promise<Concert | null> {
   const { data, error } = await createPublicClient()
