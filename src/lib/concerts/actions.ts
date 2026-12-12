@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { assertAdmin } from "@/lib/admin/guard";
 import { createPublicClient } from "@/lib/supabase/server";
-import { parseConcertForm, type ConcertErrors, type RawConcertForm } from "./schema";
+import { parseConcertForm, type CityChoice, type ConcertErrors, type RawConcertForm } from "./schema";
 import { buildSlug, resolveUniqueSlug } from "./slug";
 
 export type ConcertFormState = {
@@ -27,7 +27,36 @@ function rawFromForm(formData: FormData): RawConcertForm {
     venue: get("venue"),
     linkUrl: get("linkUrl"),
     isFeatured: get("isFeatured"),
+    citySlug: get("citySlug"),
+    newCity: get("newCity"),
+    isWorthTrip: get("isWorthTrip"),
+    endsOn: get("endsOn"),
+    travelTime: get("travelTime"),
   };
+}
+
+/**
+ * Id de la localidad elegida. Una localidad nueva se busca primero por su direccion normalizada y solo se crea si
+ * no existe, con la sesion de la administradora (ampliacion KTD5). Devuelve null si no se pudo resolver.
+ */
+async function resolveCityId(supabase: Awaited<ReturnType<typeof assertAdmin>>["supabase"], city: CityChoice): Promise<string | null> {
+  const { data: existing, error } = await createPublicClient().from("cities").select("id").eq("slug", city.slug).maybeSingle();
+  if (error) {
+    console.error("No se pudo leer la localidad:", error.message);
+    return null;
+  }
+  if (existing) return existing.id;
+  if (city.kind === "existing") return null;
+  const { data: created, error: insertError } = await supabase
+    .from("cities")
+    .insert({ slug: city.slug, name: city.name })
+    .select("id")
+    .single();
+  if (insertError || !created) {
+    console.error("No se pudo crear la localidad:", insertError?.message);
+    return null;
+  }
+  return created.id;
 }
 
 function failure(values: RawConcertForm, errors: ConcertErrors, message = ""): ConcertFormState {
@@ -41,19 +70,15 @@ export async function createConcertAction(_previous: ConcertFormState, formData:
   if (!parsed.ok) return failure(values, parsed.errors, "Revisa los campos marcados.");
   const { data: input } = parsed;
 
-  const { data: city, error: cityError } = await createPublicClient()
-    .from("cities")
-    .select("id")
-    .eq("slug", "valdivia")
-    .single();
-  if (cityError || !city) return failure(values, {}, SAVE_FAILED);
+  const cityId = await resolveCityId(supabase, input.city);
+  if (!cityId) return failure(values, { city: "No pudimos encontrar o crear esa localidad." }, SAVE_FAILED);
 
   const base = buildSlug(input.artist, input.startsAt);
   const { data: taken } = await createPublicClient().from("concerts").select("slug").like("slug", `${base}%`);
   const slug = resolveUniqueSlug(base, (taken ?? []).map((row) => row.slug));
 
   const { error } = await supabase.from("concerts").insert({
-    city_id: city.id,
+    city_id: cityId,
     slug,
     artist: input.artist,
     summary: input.summary,
@@ -61,6 +86,9 @@ export async function createConcertAction(_previous: ConcertFormState, formData:
     venue: input.venue,
     link_url: input.linkUrl,
     is_featured: input.isFeatured,
+    is_worth_trip: input.isWorthTrip,
+    ends_on: input.endsOn,
+    travel_time: input.travelTime,
   });
   if (error) {
     console.error("No se pudo crear el concierto:", error.message);
@@ -80,16 +108,23 @@ export async function updateConcertAction(
   if (!parsed.ok) return failure(values, parsed.errors, "Revisa los campos marcados.");
   const { data: input } = parsed;
 
+  const cityId = await resolveCityId(supabase, input.city);
+  if (!cityId) return failure(values, { city: "No pudimos encontrar o crear esa localidad." }, SAVE_FAILED);
+
   // La direccion (slug) no se toca al editar: los enlaces ya compartidos deben seguir funcionando (KTD9).
   const { data, error } = await supabase
     .from("concerts")
     .update({
+      city_id: cityId,
       artist: input.artist,
       summary: input.summary,
       starts_at: input.startsAt.toISOString(),
       venue: input.venue,
       link_url: input.linkUrl,
       is_featured: input.isFeatured,
+      is_worth_trip: input.isWorthTrip,
+      ends_on: input.endsOn,
+      travel_time: input.travelTime,
     })
     .eq("id", id)
     .select("id");

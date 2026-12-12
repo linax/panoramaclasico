@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getAllConcerts } from "@/lib/concerts/queries";
-import type { Concert } from "@/lib/concerts/types";
-import { formatConcertDay, formatConcertTime, hasPassed } from "@/lib/concerts/week-window";
+import { localityLabel, type Concert } from "@/lib/concerts/types";
+import { formatConcertDay, formatConcertTime, hasEnded, hasPassed } from "@/lib/concerts/week-window";
 
 function Row({ concert }: { concert: Concert }) {
   return (
@@ -12,10 +12,16 @@ function Row({ concert }: { concert: Concert }) {
           {concert.isFeatured && (
             <span className="ml-2 rounded-full bg-accent px-2 py-0.5 text-base font-semibold text-white">Recomendado</span>
           )}
+          {concert.isWorthTrip && (
+            <span className="ml-2 rounded-full border border-accent px-2 py-0.5 text-base font-semibold text-accent">
+              Vale el viaje
+            </span>
+          )}
         </p>
         <p className="text-base text-muted">
           <span className="capitalize">{formatConcertDay(concert.startsAt)}</span>, {formatConcertTime(concert.startsAt)} h
           · {concert.venue}
+          {localityLabel(concert) && ` · ${localityLabel(concert)}`}
         </p>
       </div>
       <Link
@@ -42,8 +48,10 @@ export default async function AdminConcertsPage({
     console.error(error);
     failed = true;
   }
-  const upcoming = concerts.filter((c) => !hasPassed(c.startsAt));
-  const past = concerts.filter((c) => hasPassed(c.startsAt)).reverse();
+  // Un evento "Vale el viaje" sigue vigente hasta su ultimo dia (R7).
+  const isPast = (c: Concert) => (c.isWorthTrip ? hasEnded(c.startsAt, c.endsOn) : hasPassed(c.startsAt));
+  const upcoming = concerts.filter((c) => !isPast(c));
+  const past = concerts.filter(isPast).reverse();
 
   return (
     <main>
