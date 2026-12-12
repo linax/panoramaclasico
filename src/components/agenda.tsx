@@ -1,9 +1,11 @@
 import type { Concert } from "@/lib/concerts/types";
-import { formatWeekRange } from "@/lib/concerts/week-window";
+import { formatSoonRange, formatWeekRange } from "@/lib/concerts/week-window";
 import { ConcertCard, FeaturedConcert } from "./concert-card";
 
 type Props = {
   concerts: Concert[];
+  /** Conciertos de los 7 dias siguientes, solo cuando la semana tiene pocos (R9). */
+  soon?: Concert[];
   /** Verdadero cuando la lectura de datos fallo: se distingue de una semana sin conciertos. */
   failed?: boolean;
 };
@@ -12,7 +14,7 @@ function countLabel(n: number): string {
   return n === 1 ? "1 concierto esta semana" : `${n} conciertos esta semana`;
 }
 
-export function Agenda({ concerts, failed = false }: Props) {
+export function Agenda({ concerts, soon = [], failed = false }: Props) {
   const featured = concerts.find((c) => c.isFeatured);
   const rest = concerts.filter((c) => c !== featured);
 
@@ -26,7 +28,7 @@ export function Agenda({ concerts, failed = false }: Props) {
               {failed || concerts.length === 0 ? "Conciertos de esta semana" : countLabel(concerts.length)}
             </h2>
           </div>
-          <p className="text-lg text-haze">Del {formatWeekRange()}, en Valdivia</p>
+          <p className="text-lg text-haze">Del {formatWeekRange()}, en Valdivia y Los Ríos</p>
         </div>
 
         {failed ? (
@@ -55,6 +57,24 @@ export function Agenda({ concerts, failed = false }: Props) {
                 ))}
               </ul>
             )}
+          </div>
+        )}
+
+        {!failed && soon.length > 0 && (
+          <div aria-labelledby="soon-title" role="group" className="mt-16" data-testid="soon-group">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-cream/15 pb-4">
+              <h3 id="soon-title" className="text-4xl md:text-5xl">
+                Pronto
+              </h3>
+              <p className="text-lg text-haze">Del {formatSoonRange()}</p>
+            </div>
+            <ul className="mt-8 space-y-8">
+              {soon.map((concert, i) => (
+                <li key={concert.id}>
+                  <ConcertCard concert={concert} index={concerts.length + i + 1} />
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

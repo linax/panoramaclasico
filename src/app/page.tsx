@@ -1,19 +1,19 @@
 import { Agenda } from "@/components/agenda";
 import { ClosingSubscribe } from "@/components/closing-subscribe";
 import { Hero } from "@/components/hero";
-import { sortAgenda } from "@/lib/concerts/agenda";
+import { TripBlock } from "@/components/trip-block";
+import { groupAgenda, type AgendaGroups } from "@/lib/concerts/agenda";
 import { demoConcerts, demoConcertsEnabled } from "@/lib/concerts/demo";
-import { getWeekConcerts } from "@/lib/concerts/queries";
-import type { Concert } from "@/lib/concerts/types";
+import { getAgendaConcerts } from "@/lib/concerts/queries";
 
 // KTD6: las paginas publicas se renderizan en cada visita, sin cache.
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  let concerts: Concert[] = [];
+  let groups: AgendaGroups = { week: [], soon: [], trips: [] };
   let failed = false;
   try {
-    concerts = sortAgenda(demoConcertsEnabled() ? demoConcerts() : await getWeekConcerts());
+    groups = groupAgenda(demoConcertsEnabled() ? demoConcerts() : await getAgendaConcerts());
   } catch (error) {
     console.error(error);
     failed = true;
@@ -22,7 +22,8 @@ export default async function HomePage() {
   return (
     <main>
       <Hero />
-      <Agenda concerts={concerts} failed={failed} />
+      <Agenda concerts={groups.week} soon={groups.soon} failed={failed} />
+      <TripBlock trips={groups.trips} />
       <ClosingSubscribe />
     </main>
   );
