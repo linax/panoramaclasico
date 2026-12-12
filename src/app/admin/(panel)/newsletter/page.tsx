@@ -1,19 +1,27 @@
 import { NewsletterBuilder } from "@/components/admin/newsletter-builder";
+import { groupAgenda } from "@/lib/concerts/agenda";
 import { getAllConcerts } from "@/lib/concerts/queries";
-import { getWeekWindow } from "@/lib/concerts/week-window";
+import type { Concert } from "@/lib/concerts/types";
+import { getWeekWindow, hasEnded } from "@/lib/concerts/week-window";
 import { siteUrl } from "@/lib/env";
 
 export default async function NewsletterPage() {
-  const { start, end } = getWeekWindow();
-  let upcoming: Awaited<ReturnType<typeof getAllConcerts>> = [];
+  const now = new Date();
+  const { start } = getWeekWindow(now);
+  let upcoming: Concert[] = [];
   let failed = false;
   try {
-    upcoming = (await getAllConcerts()).filter((c) => c.startsAt >= start);
+    // Un evento "Vale el viaje" ya empezado sigue siendo candidato hasta su ultimo dia (ampliacion KTD7).
+    upcoming = (await getAllConcerts()).filter((c) =>
+      c.isWorthTrip ? !hasEnded(c.startsAt, c.endsOn, now) : c.startsAt >= start,
+    );
   } catch (error) {
     console.error(error);
     failed = true;
   }
-  const defaultIds = upcoming.filter((c) => c.startsAt < end).map((c) => c.id);
+  // La seleccion por defecto es la misma que muestra la portada (R10).
+  const { week, soon, trips } = groupAgenda(upcoming, now);
+  const defaultIds = [...week, ...soon, ...trips].map((c) => c.id);
 
   return (
     <main>
