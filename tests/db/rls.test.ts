@@ -50,7 +50,7 @@ function concertInput(slug: string, extra: Record<string, unknown> = {}) {
 
 beforeAll(async () => {
   const { data: city, error } = await service.from("cities").select("id").eq("slug", "valdivia").single();
-  if (error || !city) throw new Error(`Falta la ciudad Valdivia. Aplicaste la migracion 0001? (${error?.message})`);
+  if (error || !city) throw new Error(`Falta la ciudad Valdivia. Aplicaste las migraciones 0001 y 0002? (${error?.message})`);
   cityId = city.id;
 
   for (const email of [adminEmail, otherEmail]) {
@@ -71,6 +71,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await service.from("concerts").delete().like("slug", `rls-test-${runId}-%`);
+  await service.from("cities").delete().like("slug", `rls-test-${runId}-%`);
   await service.from("subscribers").delete().like("email", `rls-test-${runId}-%`);
   await service.from("admins").delete().eq("email", adminEmail);
   for (const id of createdUserIds) await service.auth.admin.deleteUser(id);
@@ -136,8 +137,10 @@ describe("escritura de conciertos", () => {
   });
 });
 
-describe("recomendado unico por ciudad (KTD7)", () => {
-  it("marcar un segundo concierto como recomendado desmarca el primero", async () => {
+describe("recomendado unico en todo el sitio (ampliacion KTD4)", () => {
+  it("marcar un segundo concierto como recomendado desmarca el primero, aunque sea de otra localidad", async () => {
+    const other = await service.from("cities").select("id").eq("slug", "panguipulli").single();
+    expect(other.error).toBeNull();
     const a = await adminClient
       .from("concerts")
       .insert(concertInput("feat-a", { is_featured: true }))
@@ -146,7 +149,7 @@ describe("recomendado unico por ciudad (KTD7)", () => {
     expect(a.error).toBeNull();
     const b = await adminClient
       .from("concerts")
-      .insert(concertInput("feat-b", { is_featured: true }))
+      .insert(concertInput("feat-b", { is_featured: true, city_id: other.data!.id }))
       .select("id")
       .single();
     expect(b.error).toBeNull();
@@ -155,6 +158,79 @@ describe("recomendado unico por ciudad (KTD7)", () => {
     const byId = Object.fromEntries((data ?? []).map((r) => [r.id, r.is_featured]));
     expect(byId[a.data!.id]).toBe(false);
     expect(byId[b.data!.id]).toBe(true);
+  });
+
+  it("un evento Vale el viaje no puede ser el recomendado", async () => {
+    const result = await adminClient
+      .from("concerts")
+      .insert(concertInput("trip-feat", { is_worth_trip: true, travel_time: "2 h", is_featured: true }));
+    expect(result.error).not.toBeNull();
+  });
+});
+
+describe("localidades y Vale el viaje (ampliacion)", () => {
+  it("la migracion 0002 deja las localidades de Los Rios y las de Vale el viaje legibles sin sesion", async () => {
+    const { data, error } = await anon.from("cities").select("slug");
+    expect(error).toBeNull();
+    const slugs = (data ?? []).map((c) => c.slug);
+    for (const slug of ["valdivia", "panguipulli", "la-union", "frutillar", "puerto-varas", "temuco"]) {
+      expect(slugs).toContain(slug);
+    }
+  });
+
+  it("un concierto en una localidad de Los Rios se inserta y se lee con su localidad", async () => {
+    const city = await service.from("cities").select("id").eq("slug", "panguipulli").single();
+    const created = await adminClient.from("concerts").insert(concertInput("rios", { city_id: city.data!.id })).select("id");
+    expect(created.error).toBeNull();
+    const read = await anon
+      .from("concerts")
+      .select("slug, cities(slug, name)")
+      .eq("slug", `rls-test-${runId}-rios`)
+      .single();
+    expect(read.error).toBeNull();
+    expect(read.data?.cities).toMatchObject({ slug: "panguipulli", name: "Panguipulli" });
+  });
+
+  it("un evento Vale el viaje sin tiempo de viaje es rechazado, y con tiempo y ultimo dia se guarda", async () => {
+    const without = await adminClient.from("concerts").insert(concertInput("trip-sin", { is_worth_trip: true }));
+    expect(without.error).not.toBeNull();
+    const blank = await adminClient
+      .from("concerts")
+      .insert(concertInput("trip-vacio", { is_worth_trip: true, travel_time: "   " }));
+    expect(blank.error).not.toBeNull();
+    const ok = await adminClient
+      .from("concerts")
+      .insert(concertInput("trip-ok", { is_worth_trip: true, travel_time: "2 h 30 min", ends_on: "2030-01-25" }))
+      .select("is_worth_trip, ends_on, travel_time")
+      .single();
+    expect(ok.error).toBeNull();
+    expect(ok.data).toMatchObject({ is_worth_trip: true, ends_on: "2030-01-25", travel_time: "2 h 30 min" });
+  });
+
+  it("rechaza un tiempo de viaje de mas de 60 caracteres", async () => {
+    const result = await adminClient
+      .from("concerts")
+      .insert(concertInput("trip-largo", { is_worth_trip: true, travel_time: "x".repeat(61) }));
+    expect(result.error).not.toBeNull();
+  });
+
+  it("solo una administradora puede crear una localidad", async () => {
+    const slug = `rls-test-${runId}-ciudad`;
+    const anonInsert = await anon.from("cities").insert({ slug, name: "Ciudad de prueba" });
+    expect(anonInsert.error).not.toBeNull();
+    const otherInsert = await otherClient.from("cities").insert({ slug, name: "Ciudad de prueba" });
+    expect(otherInsert.error).not.toBeNull();
+    const adminInsert = await adminClient.from("cities").insert({ slug, name: "Ciudad de prueba" });
+    expect(adminInsert.error).toBeNull();
+  });
+
+  it("una usuaria con sesion que no es administradora no puede editar ni borrar localidades", async () => {
+    const update = await otherClient.from("cities").update({ name: "Hackeada" }).eq("slug", "valdivia").select();
+    expect(update.data ?? []).toHaveLength(0);
+    const del = await otherClient.from("cities").delete().eq("slug", "valdivia").select();
+    expect(del.data ?? []).toHaveLength(0);
+    const { data } = await service.from("cities").select("name").eq("slug", "valdivia").single();
+    expect(data?.name).toBe("Valdivia");
   });
 });
 
