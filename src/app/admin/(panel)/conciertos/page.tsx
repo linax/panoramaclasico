@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getAllConcerts } from "@/lib/concerts/queries";
+import { isOver } from "@/lib/concerts/agenda";
 import { localityLabel, type Concert } from "@/lib/concerts/types";
-import { formatConcertDay, formatConcertTime, hasEnded, hasPassed } from "@/lib/concerts/week-window";
+import { formatConcertDay, formatConcertTime } from "@/lib/concerts/week-window";
 
 function Row({ concert }: { concert: Concert }) {
   return (
@@ -48,10 +49,8 @@ export default async function AdminConcertsPage({
     console.error(error);
     failed = true;
   }
-  // Un evento "Vale el viaje" sigue vigente hasta su ultimo dia (R7).
-  const isPast = (c: Concert) => (c.isWorthTrip ? hasEnded(c.startsAt, c.endsOn) : hasPassed(c.startsAt));
-  const upcoming = concerts.filter((c) => !isPast(c));
-  const past = concerts.filter(isPast).reverse();
+  const upcoming = concerts.filter((c) => !isOver(c));
+  const past = concerts.filter((c) => isOver(c)).reverse();
 
   return (
     <main>

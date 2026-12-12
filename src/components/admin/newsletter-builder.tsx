@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { groupOf } from "@/lib/concerts/agenda";
 import { localityLabel, type Concert } from "@/lib/concerts/types";
 import { formatConcertWhen, formatDateRange } from "@/lib/concerts/week-window";
-import { GROUP_LABELS, buildDraft, editionSizeWarning } from "@/lib/newsletter/build-draft";
+import { GROUP_LABELS, buildDraft, editionSizeWarningFor } from "@/lib/newsletter/build-draft";
 import { renderDraftHtml } from "@/lib/newsletter/render-html";
 import { renderDraftText } from "@/lib/newsletter/render-text";
 
@@ -23,8 +23,7 @@ export function NewsletterBuilder({ concerts, defaultIds, siteUrl }: Props) {
   const draft = useMemo(() => buildDraft(chosen, siteUrl, now), [chosen, siteUrl, now]);
   const html = useMemo(() => renderDraftHtml(draft), [draft]);
   const text = useMemo(() => renderDraftText(draft), [draft]);
-  // El aviso cuenta la semana y "Pronto"; los eventos "Vale el viaje" son un extra (ampliacion R10).
-  const warning = editionSizeWarning(chosen.filter((c) => !c.isWorthTrip).length);
+  const warning = editionSizeWarningFor(chosen);
 
   function toggle(id: string) {
     setCopyMessage("");

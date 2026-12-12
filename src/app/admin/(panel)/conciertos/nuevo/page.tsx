@@ -1,6 +1,7 @@
 import { ConcertForm } from "@/components/admin/concert-form";
 import { createConcertAction } from "@/lib/concerts/actions";
 import { getCities } from "@/lib/concerts/queries";
+import { HOME_CITY_SLUG } from "@/lib/concerts/types";
 
 export default async function NewConcertPage() {
   const cities = await getCities();
@@ -19,7 +20,7 @@ export default async function NewConcertPage() {
           venue: "",
           linkUrl: "",
           isFeatured: false,
-          citySlug: "valdivia",
+          citySlug: HOME_CITY_SLUG,
           isWorthTrip: false,
           endsOn: "",
           travelTime: "",

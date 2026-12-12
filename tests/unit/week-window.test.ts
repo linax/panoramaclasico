@@ -96,6 +96,9 @@ describe("getSoonWindow", () => {
     const soon = getSoonWindow(new Date("2026-08-30T12:00:00Z"));
     expect(santiagoParts(soon.start).date).toBe("2026-09-06");
     expect(santiagoParts(new Date(soon.start.getTime() - 1)).date).toBe("2026-09-05");
+    // La ventana atraviesa el salto de horario: dura 167 h y termina en la medianoche del 13, no a las 01:00.
+    expect(santiagoParts(soon.end)).toMatchObject({ date: "2026-09-13", hour: 0, minute: 0 });
+    expect((soon.end.getTime() - soon.start.getTime()) / 3_600_000).toBe(167);
   });
 });
 

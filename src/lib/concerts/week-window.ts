@@ -148,21 +148,35 @@ export function formatSoonRange(now: Date = new Date()): string {
   return formatDayRange(santiagoParts(start), santiagoParts(new Date(end.getTime() - 1)));
 }
 
+/** "AAAA-MM-DD" a partes, o null si no tiene esa forma (no valida que el dia exista). */
+export function parseIsoDay(value: string): { date: string; year: number; month: number; day: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return match ? { date: match[0], year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) } : null;
+}
+
+/** Ultimo dia de un evento solo cuando cae despues del dia de inicio; si no, el evento dura el dia de su inicio. */
+function lastDayAfterStart(startDate: string, endsOn: string | null): ReturnType<typeof parseIsoDay> {
+  const last = endsOn ? parseIsoDay(endsOn) : null;
+  return last && last.date > startDate ? last : null;
+}
+
+/** Primera letra en mayuscula, para textos que empiezan el renglon ("Viernes 17 de julio"). */
+export function capitalizeFirst(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 /** Fecha de un evento: un dia ("viernes 17 de julio") o un rango ("20 al 25 de enero"). `endsOn` es "AAAA-MM-DD". */
 export function formatDateRange(startsAt: Date, endsOn: string | null): string {
   const first = santiagoParts(startsAt);
-  const match = endsOn ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsOn) : null;
-  if (!match || match[0] <= first.date) return formatConcertDay(startsAt);
-  return formatDayRange(first, { day: Number(match[3]), month: Number(match[2]) });
+  const last = lastDayAfterStart(first.date, endsOn);
+  return last ? formatDayRange(first, last) : formatConcertDay(startsAt);
 }
 
 /** Instante en que termina un evento: el fin de su ultimo dia en Santiago (ampliacion KTD7). */
 export function eventEndsAt(startsAt: Date, endsOn: string | null): Date {
-  const match = endsOn ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsOn) : null;
   const first = santiagoParts(startsAt);
-  const lastDate = match && match[0] > first.date ? match : null;
-  const [year, month, day] = lastDate ? [Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])] : [first.year, first.month, first.day];
-  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  const last = lastDayAfterStart(first.date, endsOn) ?? first;
+  const next = new Date(Date.UTC(last.year, last.month - 1, last.day + 1));
   return startOfSantiagoDay(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
 }
 
@@ -174,7 +188,7 @@ export function hasEnded(startsAt: Date, endsOn: string | null, now: Date = new 
 /** Ej.: "Viernes 17 de julio, 19:30 h" (para textos fuera de la pagina, como el newsletter). */
 export function formatConcertWhen(startsAt: Date): string {
   const day = formatConcertDay(startsAt);
-  return `${day.charAt(0).toUpperCase()}${day.slice(1)}, ${formatConcertTime(startsAt)} h`;
+  return `${capitalizeFirst(day)}, ${formatConcertTime(startsAt)} h`;
 }
 
 /** Valor para un input datetime-local ("AAAA-MM-DDTHH:mm") en hora de Santiago. */

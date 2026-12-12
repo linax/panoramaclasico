@@ -4,21 +4,17 @@ import { notFound } from "next/navigation";
 import { SubscribeForm } from "@/components/subscribe-form";
 import { getConcertBySlug } from "@/lib/concerts/queries";
 import { TRIP_CONFIRM_NOTE } from "@/components/trip-block";
-import { localityLabel, type Concert } from "@/lib/concerts/types";
+import { isOver } from "@/lib/concerts/agenda";
+import { venueWithLocality, type Concert } from "@/lib/concerts/types";
 import {
+  capitalizeFirst,
   formatConcertDay,
   formatConcertTime,
   formatDateBlock,
   formatDateRange,
-  hasEnded,
-  hasPassed,
 } from "@/lib/concerts/week-window";
 
 export const dynamic = "force-dynamic";
-
-function capitalizeFirst(text: string): string {
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
-}
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -56,9 +52,7 @@ export default async function ConcertPage({ params }: Params) {
   }
   if (!concert) notFound();
 
-  // Un evento "Vale el viaje" termina al acabar su ultimo dia, no cuando empieza (R7).
-  const past = concert.isWorthTrip ? hasEnded(concert.startsAt, concert.endsOn) : hasPassed(concert.startsAt);
-  const locality = localityLabel(concert);
+  const past = isOver(concert);
   const { weekday, day, month } = formatDateBlock(concert.startsAt);
 
   return (
@@ -113,7 +107,7 @@ export default async function ConcertPage({ params }: Params) {
               </div>
               <div>
                 <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Dónde</dt>
-                <dd className="mt-1">{locality ? `${concert.venue} · ${locality}` : concert.venue}</dd>
+                <dd className="mt-1">{venueWithLocality(concert)}</dd>
               </div>
               {concert.isWorthTrip && concert.travelTime && (
                 <div>

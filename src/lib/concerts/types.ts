@@ -1,4 +1,5 @@
 export const HOME_CITY_SLUG = "valdivia";
+export const HOME_CITY_NAME = "Valdivia";
 
 export type Concert = {
   id: string;
@@ -46,7 +47,7 @@ export function toConcert(row: ConcertRow): Concert {
     id: row.id,
     cityId: row.city_id,
     citySlug: row.cities?.slug ?? HOME_CITY_SLUG,
-    cityName: row.cities?.name ?? "Valdivia",
+    cityName: row.cities?.name ?? HOME_CITY_NAME,
     slug: row.slug,
     artist: row.artist,
     summary: row.summary,
@@ -63,4 +64,10 @@ export function toConcert(row: ConcertRow): Concert {
 /** La localidad se muestra solo cuando no es Valdivia (R1). */
 export function localityLabel(concert: Pick<Concert, "citySlug" | "cityName">): string | null {
   return concert.citySlug === HOME_CITY_SLUG ? null : concert.cityName;
+}
+
+/** Lugar del concierto, con la localidad cuando no es Valdivia (R1). */
+export function venueWithLocality(concert: Pick<Concert, "venue" | "citySlug" | "cityName">): string {
+  const locality = localityLabel(concert);
+  return locality ? `${concert.venue} · ${locality}` : concert.venue;
 }

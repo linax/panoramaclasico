@@ -1,4 +1,4 @@
-import type { Concert } from "./types";
+import { HOME_CITY_NAME, HOME_CITY_SLUG, type Concert } from "./types";
 
 /** Solo en desarrollo y sin Supabase configurado: conciertos de ejemplo para poder revisar el diseño. */
 export function demoConcertsEnabled(): boolean {
@@ -20,8 +20,8 @@ function isoDay(daysAhead: number): string {
 export function demoConcerts(): Concert[] {
   const base = {
     cityId: "demo",
-    citySlug: "valdivia",
-    cityName: "Valdivia",
+    citySlug: HOME_CITY_SLUG,
+    cityName: HOME_CITY_NAME,
     isWorthTrip: false,
     endsOn: null,
     travelTime: null,

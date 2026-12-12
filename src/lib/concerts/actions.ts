@@ -70,11 +70,12 @@ export async function createConcertAction(_previous: ConcertFormState, formData:
   if (!parsed.ok) return failure(values, parsed.errors, "Revisa los campos marcados.");
   const { data: input } = parsed;
 
-  const cityId = await resolveCityId(supabase, input.city);
-  if (!cityId) return failure(values, { city: "No pudimos encontrar o crear esa localidad." }, SAVE_FAILED);
-
   const base = buildSlug(input.artist, input.startsAt);
-  const { data: taken } = await createPublicClient().from("concerts").select("slug").like("slug", `${base}%`);
+  const [cityId, { data: taken }] = await Promise.all([
+    resolveCityId(supabase, input.city),
+    createPublicClient().from("concerts").select("slug").like("slug", `${base}%`),
+  ]);
+  if (!cityId) return failure(values, { city: "No pudimos encontrar o crear esa localidad." }, SAVE_FAILED);
   const slug = resolveUniqueSlug(base, (taken ?? []).map((row) => row.slug));
 
   const { error } = await supabase.from("concerts").insert({

@@ -24,9 +24,11 @@ export function inDays(days: number, hour = 12): Date {
   return d;
 }
 
-/** "AAAA-MM-DD" de hoy mas `days` dias, para el ultimo dia de un evento (ampliacion KTD3). */
+const santiagoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
+
+/** "AAAA-MM-DD" de hoy mas `days` dias en Santiago, para el ultimo dia de un evento (ampliacion KTD3). */
 export function isoDayIn(days: number): string {
-  return new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
+  return santiagoDay.format(new Date(Date.now() + days * DAY));
 }
 
 export async function seedConcert(

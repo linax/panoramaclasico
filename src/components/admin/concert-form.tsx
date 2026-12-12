@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import type { ConcertFormState } from "@/lib/concerts/actions";
 import { OTHER_CITY, SUMMARY_MAX, TRAVEL_TIME_MAX } from "@/lib/concerts/schema";
+import { HOME_CITY_SLUG } from "@/lib/concerts/types";
 
 export type ConcertFormValues = {
   artist: string;
@@ -42,18 +43,21 @@ export function ConcertForm({ action, cities, initial, submitLabel }: Props) {
   const [isWorthTrip, setIsWorthTrip] = useState(initial.isWorthTrip);
   const [isFeatured, setIsFeatured] = useState(initial.isFeatured);
   const errors = state.errors;
+  // React 19 resetea el <form> al terminar la accion. Las casillas y la lista son controladas y su valor por defecto
+  // se fija al montar, asi que se remonta el formulario cuando cambia lo enviado para que vuelvan con la eleccion.
+  const formKey = JSON.stringify(state.values);
 
   // Un evento "Vale el viaje" no es recomendado y su localidad se elige a proposito, no queda en Valdivia por descuido.
   function toggleTrip(checked: boolean) {
     setIsWorthTrip(checked);
     if (checked) {
       setIsFeatured(false);
-      if (citySlug === "valdivia") setCitySlug("");
+      if (citySlug === HOME_CITY_SLUG) setCitySlug("");
     }
   }
 
   return (
-    <form action={formAction} noValidate className="max-w-2xl space-y-6" data-testid="concert-form">
+    <form key={formKey} action={formAction} noValidate className="max-w-2xl space-y-6" data-testid="concert-form">
       {state.status === "error" && state.message && (
         <p role="alert" className="rounded-lg border border-[#9b1c1c] bg-white px-4 py-3 text-base text-[#9b1c1c]">
           {state.message}

@@ -3,6 +3,11 @@ import { demoConcerts, demoConcertsEnabled } from "./demo";
 import { CONCERT_COLUMNS, HOME_CITY_SLUG, toConcert, type City, type Concert, type ConcertRow } from "./types";
 import { getSoonWindow, getWeekWindow } from "./week-window";
 
+/** El tipado de supabase-js no conoce la relacion `cities(...)`; se declara aqui una sola vez. */
+function toConcerts(rows: unknown[] | null): Concert[] {
+  return (rows as ConcertRow[]).map(toConcert);
+}
+
 /**
  * Lo que alimenta la portada (ampliacion KTD6, KTD7): los conciertos de la semana y de los 7 dias siguientes,
  * mas todos los eventos "Vale el viaje" (son pocos; su vigencia se decide en `groupAgenda`).
@@ -24,7 +29,7 @@ export async function getAgendaConcerts(now: Date = new Date()): Promise<Concert
   ]);
   const error = regular.error ?? trips.error;
   if (error) throw new Error(`No se pudieron leer los conciertos: ${error.message}`);
-  return [...(regular.data as unknown as ConcertRow[]), ...(trips.data as unknown as ConcertRow[])].map(toConcert);
+  return toConcerts([...(regular.data ?? []), ...(trips.data ?? [])]);
 }
 
 /** Localidades disponibles para el panel, Valdivia primero y despues por nombre. */
@@ -42,7 +47,7 @@ export async function getAllConcerts(): Promise<Concert[]> {
     .select(CONCERT_COLUMNS)
     .order("starts_at", { ascending: true });
   if (error) throw new Error(`No se pudieron leer los conciertos: ${error.message}`);
-  return (data as unknown as ConcertRow[]).map(toConcert);
+  return toConcerts(data);
 }
 
 export async function getConcertById(id: string): Promise<Concert | null> {
@@ -56,7 +61,7 @@ export async function getConcertsByIds(ids: string[]): Promise<Concert[]> {
   if (ids.length === 0) return [];
   const { data, error } = await createPublicClient().from("concerts").select(CONCERT_COLUMNS).in("id", ids);
   if (error) throw new Error(`No se pudieron leer los conciertos: ${error.message}`);
-  return (data as unknown as ConcertRow[]).map(toConcert);
+  return toConcerts(data);
 }
 
 /** Ficha de un concierto por su direccion. Devuelve null si no existe. Sigue disponible cuando ya paso (R6). */

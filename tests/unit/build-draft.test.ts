@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDraft, editionSizeWarning } from "@/lib/newsletter/build-draft";
+import { buildDraft, editionSizeWarning, editionSizeWarningFor } from "@/lib/newsletter/build-draft";
 import { renderDraftHtml } from "@/lib/newsletter/render-html";
 import { renderDraftText } from "@/lib/newsletter/render-text";
 import type { Concert } from "@/lib/concerts/types";
@@ -176,8 +176,10 @@ describe("buildDraft con grupos", () => {
     expect(draft.items[4].group).toBe("soon");
   });
 
-  it("el aviso de tamano usa el rango de 4 a 6 y no se confunde con los eventos Vale el viaje", () => {
-    expect(editionSizeWarning(week.length)).toMatch(/4 y 6/);
+  it("el aviso de tamano usa el rango de 4 a 6 y no cuenta los eventos Vale el viaje", () => {
+    expect(editionSizeWarningFor([...week, festival])).toMatch(/Esta edición tiene 2 conciertos/);
+    expect(editionSizeWarningFor([...week, ...soon, festival, festival])).toBeNull();
+    expect(editionSizeWarningFor([festival])).toMatch(/Elige/);
   });
 });
 

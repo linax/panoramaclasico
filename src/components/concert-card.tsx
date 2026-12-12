@@ -1,14 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import featuredImage from "../../public/images/recomendado-violonchelo.jpg";
-import { localityLabel, type Concert } from "@/lib/concerts/types";
+import { venueWithLocality, type Concert } from "@/lib/concerts/types";
 import { formatConcertTime, formatDateBlock } from "@/lib/concerts/week-window";
-
-/** Lugar del concierto, con la localidad cuando no es Valdivia (R1). */
-function venueLine(concert: Concert): string {
-  const locality = localityLabel(concert);
-  return locality ? `${concert.venue} · ${locality}` : concert.venue;
-}
 
 function Actions({ concert, onDark = false }: { concert: Concert; onDark?: boolean }) {
   return (
@@ -67,7 +61,7 @@ export function FeaturedConcert({ concert }: { concert: Concert }) {
           </Link>
         </h3>
         <p className="mt-4 text-xl text-cream/90">{concert.summary}</p>
-        <p className="mt-3 text-lg text-haze">{venueLine(concert)}</p>
+        <p className="mt-3 text-lg text-haze">{venueWithLocality(concert)}</p>
         <Actions concert={concert} onDark />
       </div>
     </article>
@@ -99,7 +93,7 @@ export function ConcertCard({ concert, index }: { concert: Concert; index: numbe
         <p className="mt-3 text-lg text-ink/85">{concert.summary}</p>
         <p className="mt-2 text-lg text-sepia">
           <span className="sr-only">{formatConcertTime(concert.startsAt)} h · </span>
-          {venueLine(concert)}
+          {venueWithLocality(concert)}
         </p>
         <Actions concert={concert} />
       </div>

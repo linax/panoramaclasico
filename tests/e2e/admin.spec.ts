@@ -233,6 +233,25 @@ test.describe("localidades y Vale el viaje", () => {
     await expect(card).toContainText("Desde Valdivia: 3 h en bus");
   });
 
+  test("Otra localidad con un nombre que ya existe reutiliza esa localidad y no crea un duplicado", async ({ page }) => {
+    await loginWithMagicLink(page, admin.email);
+    await page.goto("/admin/conciertos/nuevo");
+    const artist = `Reuso ${RUN}`;
+    await page.getByLabel("Artista o ensamble").fill(artist);
+    await page.getByLabel("Una o dos líneas sobre el concierto").fill("Prueba de reutilización.");
+    await page.getByLabel(/Día y hora/).fill(localInput(2));
+    await page.getByLabel("Lugar").fill("Sala");
+    await page.locator("#citySlug").selectOption({ label: "Otra localidad…" });
+    await page.getByLabel("Nombre de la localidad").fill("Puerto  Varas");
+    await page.getByRole("button", { name: "Guardar concierto" }).click();
+    await expect(page).toHaveURL(/guardado=1/);
+
+    const { data: cities } = await service.from("cities").select("id").eq("slug", "puerto-varas");
+    expect(cities).toHaveLength(1);
+    const { data: concert } = await service.from("concerts").select("city_id").like("artist", `%${artist}%`).single();
+    expect(concert?.city_id).toBe(cities![0].id);
+  });
+
   test("marcar como recomendado un concierto de otra localidad desmarca el de Valdivia (recomendado unico)", async ({ page }) => {
     const first = await seedConcert("g1", { startsAt: inDays(2), isFeatured: true, artist: `Valdivia ${RUN}` });
     const second = await seedConcert("g2", { startsAt: inDays(3), citySlug: "panguipulli", artist: `Panguipulli ${RUN}` });

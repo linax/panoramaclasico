@@ -1,5 +1,5 @@
 import { slugify } from "./slug";
-import { fromSantiagoInputValue, santiagoParts } from "./week-window";
+import { fromSantiagoInputValue, parseIsoDay, santiagoParts } from "./week-window";
 
 export const SUMMARY_MAX = 280;
 const ARTIST_MAX = 120;
@@ -53,11 +53,10 @@ export type RawConcertForm = {
 };
 
 function isValidIsoDay(value: string): boolean {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return false;
-  const [year, month, day] = match.slice(1).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  const parsed = parseIsoDay(value);
+  if (!parsed) return false;
+  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+  return date.getUTCFullYear() === parsed.year && date.getUTCMonth() === parsed.month - 1 && date.getUTCDate() === parsed.day;
 }
 
 export function parseConcertForm(

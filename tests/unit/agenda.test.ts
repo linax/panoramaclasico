@@ -122,3 +122,23 @@ describe("groupOf", () => {
     expect(groupOf(trip("t", "2026-07-12T23:00:00Z"), NOW)).toBe("trip");
   });
 });
+
+describe("limites de las ventanas", () => {
+  // Fin de la semana: viernes 17 de julio 00:00 en Santiago (04:00 UTC). Fin de Pronto: viernes 24 de julio 00:00.
+  it("un concierto justo en el fin de la semana va a Pronto y uno un segundo antes va a la semana", () => {
+    const groups = groupAgenda(
+      [concert("justo", "2026-07-17T04:00:00Z"), concert("antes", "2026-07-17T03:59:59Z")],
+      NOW,
+    );
+    expect(groups.week.map((c) => c.slug)).toEqual(["antes"]);
+    expect(groups.soon.map((c) => c.slug)).toEqual(["justo"]);
+  });
+
+  it("el fin de Pronto es exclusivo", () => {
+    const groups = groupAgenda(
+      [concert("dentro", "2026-07-24T03:59:59Z"), concert("fuera", "2026-07-24T04:00:00Z")],
+      NOW,
+    );
+    expect(groups.soon.map((c) => c.slug)).toEqual(["dentro"]);
+  });
+});

@@ -1,6 +1,6 @@
-import { WEEK_MIN, groupOf, sortAgenda, type AgendaGroup } from "@/lib/concerts/agenda";
-import { localityLabel, type Concert } from "@/lib/concerts/types";
-import { formatConcertWhen, formatDateRange } from "@/lib/concerts/week-window";
+import { WEEK_MIN, byStartsAt, groupOf, sortAgenda, type AgendaGroup } from "@/lib/concerts/agenda";
+import { venueWithLocality, type Concert } from "@/lib/concerts/types";
+import { capitalizeFirst, formatConcertWhen, formatDateRange } from "@/lib/concerts/week-window";
 
 export const FEATURED_LABEL = "Recomendado de la semana";
 export const TICKETS_LABEL = "Entradas e información";
@@ -45,11 +45,10 @@ export function buildDraft(concerts: readonly Concert[], siteUrl: string, now: D
   const base = siteUrl.replace(/\/$/, "");
   const byGroup: Record<AgendaGroup, Concert[]> = { week: [], soon: [], trip: [] };
   for (const concert of concerts) byGroup[groupOf(concert, now)].push(concert);
-  const byDate = (a: Concert, b: Concert) => a.startsAt.getTime() - b.startsAt.getTime();
   const ordered: { group: AgendaGroup; concert: Concert }[] = [
     ...sortAgenda(byGroup.week).map((concert) => ({ group: "week" as const, concert })),
-    ...byGroup.soon.sort(byDate).map((concert) => ({ group: "soon" as const, concert })),
-    ...byGroup.trip.sort(byDate).map((concert) => ({ group: "trip" as const, concert })),
+    ...byGroup.soon.sort(byStartsAt).map((concert) => ({ group: "soon" as const, concert })),
+    ...byGroup.trip.sort(byStartsAt).map((concert) => ({ group: "trip" as const, concert })),
   ];
 
   return {
@@ -57,13 +56,12 @@ export function buildDraft(concerts: readonly Concert[], siteUrl: string, now: D
     intro: "Esto es lo que se viene esta semana en Valdivia.",
     showGroups: byGroup.soon.length > 0 || byGroup.trip.length > 0,
     items: ordered.map(({ group, concert }) => {
-      const locality = localityLabel(concert);
-      const when = formatDateRange(concert.startsAt, concert.endsOn);
       return {
         artist: concert.artist,
         summary: concert.summary,
-        when: group === "trip" ? `${when.charAt(0).toUpperCase()}${when.slice(1)}` : formatConcertWhen(concert.startsAt),
-        venue: locality ? `${concert.venue} · ${locality}` : concert.venue,
+        when:
+          group === "trip" ? capitalizeFirst(formatDateRange(concert.startsAt, concert.endsOn)) : formatConcertWhen(concert.startsAt),
+        venue: venueWithLocality(concert),
         featured: concert.isFeatured,
         pageUrl: `${base}/conciertos/${concert.slug}`,
         ticketsUrl: concert.linkUrl,
@@ -82,4 +80,9 @@ export function editionSizeWarning(count: number): string | null {
     return `Esta edición tiene ${count} ${count === 1 ? "concierto" : "conciertos"}. Lo ideal es entre ${WEEK_MIN} y ${EDITION_MAX}.`;
   }
   return null;
+}
+
+/** Aviso de tamano para una seleccion: los eventos "Vale el viaje" son un extra y no cuentan (ampliacion R10). */
+export function editionSizeWarningFor(concerts: readonly Pick<Concert, "isWorthTrip">[]): string | null {
+  return editionSizeWarning(concerts.filter((concert) => !concert.isWorthTrip).length);
 }

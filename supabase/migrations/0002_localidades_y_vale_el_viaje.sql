@@ -1,6 +1,11 @@
 -- Panorama Clasico: localidades de Los Rios y eventos "Vale el viaje" (ampliacion KTD1 a KTD4, KTD9).
 -- Se ejecuta completo en el SQL Editor de Supabase, despues de 0001 y antes de desplegar el codigo.
--- Es aditiva y segura de volver a correr.
+-- Es aditiva y segura de volver a correr. Va en una transaccion: si algo falla, no queda nada a medias.
+--
+-- Antes de aplicarla, comprueba que hay a lo mas un concierto recomendado en toda la tabla, porque el indice nuevo
+-- lo exige:  select count(*) from public.concerts where is_featured;  (si da mas de 1, desmarca los sobrantes).
+
+begin;
 
 -- ---------------------------------------------------------------------------
 -- Columnas nuevas de conciertos
@@ -81,3 +86,5 @@ insert into public.cities (slug, name) values
   ('temuco', 'Temuco'),
   ('osorno', 'Osorno')
 on conflict (slug) do nothing;
+
+commit;

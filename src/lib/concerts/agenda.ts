@@ -1,16 +1,26 @@
 import type { Concert } from "./types";
-import { eventEndsAt, getSoonWindow, getWeekWindow } from "./week-window";
+import { getSoonWindow, getWeekWindow, hasEnded, hasPassed } from "./week-window";
 
 /** Con menos conciertos que esto en la semana, la agenda suma el grupo "Pronto" (ampliacion R9, KTD6). */
 export const WEEK_MIN = 4;
 
 export type AgendaGroup = "week" | "soon" | "trip";
 
+/** Comparador por fecha de inicio. */
+export function byStartsAt(a: Concert, b: Concert): number {
+  return a.startsAt.getTime() - b.startsAt.getTime();
+}
+
+/** Un evento "Vale el viaje" termina al acabar su ultimo dia; un concierto, cuando empieza (R7). */
+export function isOver(concert: Concert, now: Date = new Date()): boolean {
+  return concert.isWorthTrip ? hasEnded(concert.startsAt, concert.endsOn, now) : hasPassed(concert.startsAt, now);
+}
+
 /** Orden de la agenda: el recomendado primero y despues por fecha. */
 export function sortAgenda(concerts: readonly Concert[]): Concert[] {
   return [...concerts].sort((a, b) => {
     if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
-    return a.startsAt.getTime() - b.startsAt.getTime();
+    return byStartsAt(a, b);
   });
 }
 
@@ -38,17 +48,16 @@ export function groupAgenda(concerts: readonly Concert[], now: Date = new Date()
   const trips: Concert[] = [];
   for (const concert of concerts) {
     if (concert.isWorthTrip) {
-      if (eventEndsAt(concert.startsAt, concert.endsOn) > now) trips.push(concert);
+      if (!hasEnded(concert.startsAt, concert.endsOn, now)) trips.push(concert);
     } else if (concert.startsAt >= week.start && concert.startsAt < week.end) {
       weekConcerts.push(concert);
     } else if (groupOf(concert, now) === "soon") {
       soonConcerts.push(concert);
     }
   }
-  const byDate = (a: Concert, b: Concert) => a.startsAt.getTime() - b.startsAt.getTime();
   return {
     week: sortAgenda(weekConcerts),
-    soon: weekConcerts.length < WEEK_MIN ? soonConcerts.sort(byDate) : [],
-    trips: trips.sort(byDate),
+    soon: weekConcerts.length < WEEK_MIN ? soonConcerts.sort(byStartsAt) : [],
+    trips: trips.sort(byStartsAt),
   };
 }
