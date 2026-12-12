@@ -3,8 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SubscribeForm } from "@/components/subscribe-form";
 import { getConcertBySlug } from "@/lib/concerts/queries";
-import type { Concert } from "@/lib/concerts/types";
-import { formatConcertDay, formatConcertTime, formatDateBlock, hasPassed } from "@/lib/concerts/week-window";
+import { TRIP_CONFIRM_NOTE } from "@/components/trip-block";
+import { isOver } from "@/lib/concerts/agenda";
+import { venueWithLocality, type Concert } from "@/lib/concerts/types";
+import {
+  capitalizeFirst,
+  formatConcertDay,
+  formatConcertTime,
+  formatDateBlock,
+  formatDateRange,
+} from "@/lib/concerts/week-window";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +52,7 @@ export default async function ConcertPage({ params }: Params) {
   }
   if (!concert) notFound();
 
-  const past = hasPassed(concert.startsAt);
+  const past = isOver(concert);
   const { weekday, day, month } = formatDateBlock(concert.startsAt);
 
   return (
@@ -60,7 +68,7 @@ export default async function ConcertPage({ params }: Params) {
         </p>
 
         <article className="mt-8">
-          {concert.isFeatured && !past && (
+          {concert.isFeatured && !concert.isWorthTrip && !past && (
             <p className="mb-6 inline-block -rotate-2 border-2 border-gold px-3 py-1 font-serif text-lg text-gold italic">
               ★ Recomendado de la semana
             </p>
@@ -68,7 +76,7 @@ export default async function ConcertPage({ params }: Params) {
           <h1 className="text-5xl md:text-7xl">{concert.artist}</h1>
           {past && (
             <p role="note" className="mt-6 border-l-4 border-gold bg-night-soft px-5 py-4 text-lg font-medium">
-              Este concierto ya se realizó.
+              {concert.isWorthTrip ? "Este evento ya terminó." : "Este concierto ya se realizó."}
             </p>
           )}
           <p className="mt-6 text-2xl text-cream/90">{concert.summary}</p>
@@ -83,18 +91,34 @@ export default async function ConcertPage({ params }: Params) {
               <div>
                 <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Cuándo</dt>
                 <dd className="mt-1">
-                  <time dateTime={concert.startsAt.toISOString()} className="capitalize">
-                    {formatConcertDay(concert.startsAt)}
-                  </time>
-                  , {formatConcertTime(concert.startsAt)} h
+                  {concert.isWorthTrip ? (
+                    <time dateTime={concert.startsAt.toISOString()}>
+                      {capitalizeFirst(formatDateRange(concert.startsAt, concert.endsOn))}
+                    </time>
+                  ) : (
+                    <>
+                      <time dateTime={concert.startsAt.toISOString()} className="capitalize">
+                        {formatConcertDay(concert.startsAt)}
+                      </time>
+                      , {formatConcertTime(concert.startsAt)} h
+                    </>
+                  )}
                 </dd>
               </div>
               <div>
                 <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Dónde</dt>
-                <dd className="mt-1">{concert.venue}</dd>
+                <dd className="mt-1">{venueWithLocality(concert)}</dd>
               </div>
+              {concert.isWorthTrip && concert.travelTime && (
+                <div>
+                  <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Desde Valdivia</dt>
+                  <dd className="mt-1">{concert.travelTime}</dd>
+                </div>
+              )}
             </dl>
           </div>
+
+          {concert.isWorthTrip && !past && <p className="mt-6 text-lg text-haze italic">{TRIP_CONFIRM_NOTE}</p>}
 
           {concert.linkUrl && !past && (
             <p className="mt-8">

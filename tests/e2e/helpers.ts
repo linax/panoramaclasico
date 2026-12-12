@@ -24,11 +24,33 @@ export function inDays(days: number, hour = 12): Date {
   return d;
 }
 
+const santiagoDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" });
+
+/** "AAAA-MM-DD" de hoy mas `days` dias en Santiago, para el ultimo dia de un evento (ampliacion KTD3). */
+export function isoDayIn(days: number): string {
+  return santiagoDay.format(new Date(Date.now() + days * DAY));
+}
+
 export async function seedConcert(
   key: string,
-  options: { startsAt: Date; isFeatured?: boolean; linkUrl?: string | null; summary?: string; artist?: string },
+  options: {
+    startsAt: Date;
+    isFeatured?: boolean;
+    linkUrl?: string | null;
+    summary?: string;
+    artist?: string;
+    /** Direccion de una localidad que ya existe (por defecto Valdivia). La crea la migracion 0002. */
+    citySlug?: string;
+    isWorthTrip?: boolean;
+    endsOn?: string | null;
+    travelTime?: string | null;
+  },
 ) {
-  const { data: city } = await service.from("cities").select("id").eq("slug", "valdivia").single();
+  const { data: city } = await service
+    .from("cities")
+    .select("id")
+    .eq("slug", options.citySlug ?? "valdivia")
+    .single();
   const { data, error } = await service
     .from("concerts")
     .insert({
@@ -40,6 +62,9 @@ export async function seedConcert(
       venue: `Sala ${key}`,
       link_url: options.linkUrl === undefined ? `https://example.com/${key}` : options.linkUrl,
       is_featured: options.isFeatured ?? false,
+      is_worth_trip: options.isWorthTrip ?? false,
+      ends_on: options.endsOn ?? null,
+      travel_time: options.isWorthTrip ? (options.travelTime ?? "2 h 30 min en auto") : (options.travelTime ?? null),
     })
     .select("id, slug, artist")
     .single();
@@ -49,6 +74,8 @@ export async function seedConcert(
 
 export async function cleanupData() {
   await service.from("concerts").delete().like("slug", `${slugPrefix}%`);
+  // Localidades que crearon las pruebas desde el panel ("Otra localidad").
+  await service.from("cities").delete().like("slug", `${slugPrefix}%`);
   await service.from("subscribers").delete().like("email", `${emailPrefix}%`);
 }
 
@@ -61,6 +88,16 @@ export async function hasForeignConcertsInWindow(): Promise<boolean> {
     .select("slug")
     .gte("starts_at", new Date(now.getTime() - DAY).toISOString())
     .lt("starts_at", end.toISOString())
+    .not("slug", "like", `${slugPrefix}%`);
+  return (data ?? []).length > 0;
+}
+
+/** Verdadero si hay eventos "Vale el viaje" vigentes ajenos a las pruebas (impide probar el bloque ausente). */
+export async function hasForeignTrips(): Promise<boolean> {
+  const { data } = await service
+    .from("concerts")
+    .select("slug")
+    .eq("is_worth_trip", true)
     .not("slug", "like", `${slugPrefix}%`);
   return (data ?? []).length > 0;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { cleanupData, hasForeignConcertsInWindow, inDays, seedConcert } from "./helpers";
+import { cleanupData, hasForeignConcertsInWindow, hasForeignTrips, inDays, isoDayIn, seedConcert } from "./helpers";
 
 test.describe("portada y agenda", () => {
   test.afterEach(async () => {
@@ -71,5 +71,70 @@ test.describe("portada y agenda", () => {
     expect(fontSize).toBeGreaterThanOrEqual(16);
     const viewport = page.viewportSize()!;
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
+  });
+
+  test("Covers AE4. un concierto de Panguipulli muestra su localidad, uno de Valdivia no la repite, y no hay selector", async ({
+    page,
+  }) => {
+    const rios = await seedConcert("rios", { startsAt: inDays(2), citySlug: "panguipulli" });
+    const valdivia = await seedConcert("valdivia", { startsAt: inDays(3) });
+    await page.goto("/");
+    await expect(page.getByTestId("concert-card").filter({ hasText: rios.artist })).toContainText("Panguipulli");
+    await expect(page.getByTestId("concert-card").filter({ hasText: valdivia.artist })).not.toContainText("Panguipulli");
+    await expect(page.getByRole("combobox")).toHaveCount(0);
+  });
+
+  test("Covers AE1. con menos de 4 conciertos en la semana aparece Pronto, rotulado y aparte", async ({ page }) => {
+    test.skip(await hasForeignConcertsInWindow(), "Hay conciertos reales en la semana; no se puede controlar cuantos hay.");
+    const week = await seedConcert("sem1", { startsAt: inDays(2) });
+    const soon = await seedConcert("pron1", { startsAt: inDays(10) });
+    await page.goto("/");
+    const group = page.getByTestId("soon-group");
+    await expect(group.getByRole("heading", { name: "Pronto" })).toBeVisible();
+    await expect(group).toContainText(soon.artist);
+    await expect(group).not.toContainText(week.artist);
+  });
+
+  test("con 4 o mas conciertos en la semana no aparece Pronto", async ({ page }) => {
+    for (let i = 1; i <= 4; i++) await seedConcert(`s${i}`, { startsAt: inDays(i) });
+    await seedConcert("lejano", { startsAt: inDays(10) });
+    await page.goto("/");
+    await expect(page.getByTestId("soon-group")).toHaveCount(0);
+  });
+
+  test("Covers AE2. un evento Vale el viaje de varios dias aparece con su rango y su tiempo de viaje, y no tras su ultimo dia", async ({
+    page,
+  }) => {
+    const vigente = await seedConcert("festival", {
+      startsAt: inDays(20),
+      endsOn: isoDayIn(25),
+      isWorthTrip: true,
+      citySlug: "frutillar",
+      travelTime: "2 h 30 min en auto",
+    });
+    const terminado = await seedConcert("terminado", {
+      startsAt: inDays(-3),
+      endsOn: isoDayIn(-1),
+      isWorthTrip: true,
+      citySlug: "frutillar",
+    });
+    await page.goto("/");
+    const block = page.locator("#vale-el-viaje");
+    await expect(block.getByRole("heading", { name: "Vale el viaje", level: 2 })).toBeVisible();
+    const card = block.getByTestId("trip-card").filter({ hasText: vigente.artist });
+    await expect(card).toContainText("Frutillar");
+    await expect(card).toContainText("Desde Valdivia: 2 h 30 min en auto");
+    await expect(card).toContainText(/\d+ (de \w+ )?al \d+ de \w+/);
+    await expect(card).toContainText("Confirma la fecha y las entradas");
+    await expect(block.getByText(terminado.artist)).toHaveCount(0);
+    // No es parte de la agenda de la semana.
+    await expect(page.locator("#agenda").getByText(vigente.artist)).toHaveCount(0);
+  });
+
+  test("Covers AE3. sin eventos Vale el viaje no hay bloque ni mensaje de vacio", async ({ page }) => {
+    test.skip(await hasForeignTrips(), "Hay eventos Vale el viaje reales; no se puede probar el bloque ausente.");
+    await page.goto("/");
+    await expect(page.locator("#vale-el-viaje")).toHaveCount(0);
+    await expect(page.getByText("Vale el viaje")).toHaveCount(0);
   });
 });

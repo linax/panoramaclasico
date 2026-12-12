@@ -1,6 +1,6 @@
 import { santiagoParts } from "./week-window";
 
-function slugify(text: string): string {
+export function slugify(text: string): string {
   return text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")

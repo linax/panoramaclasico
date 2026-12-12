@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { Concert } from "@/lib/concerts/types";
-import { formatConcertWhen } from "@/lib/concerts/week-window";
-import { buildDraft, editionSizeWarning } from "@/lib/newsletter/build-draft";
+import { groupOf } from "@/lib/concerts/agenda";
+import { localityLabel, type Concert } from "@/lib/concerts/types";
+import { formatConcertWhen, formatDateRange } from "@/lib/concerts/week-window";
+import { GROUP_LABELS, buildDraft, editionSizeWarningFor } from "@/lib/newsletter/build-draft";
 import { renderDraftHtml } from "@/lib/newsletter/render-html";
 import { renderDraftText } from "@/lib/newsletter/render-text";
 
@@ -16,12 +17,13 @@ type Props = {
 export function NewsletterBuilder({ concerts, defaultIds, siteUrl }: Props) {
   const [selected, setSelected] = useState<Set<string>>(new Set(defaultIds));
   const [copyMessage, setCopyMessage] = useState("");
+  const [now] = useState(() => new Date());
 
   const chosen = useMemo(() => concerts.filter((c) => selected.has(c.id)), [concerts, selected]);
-  const draft = useMemo(() => buildDraft(chosen, siteUrl), [chosen, siteUrl]);
+  const draft = useMemo(() => buildDraft(chosen, siteUrl, now), [chosen, siteUrl, now]);
   const html = useMemo(() => renderDraftHtml(draft), [draft]);
   const text = useMemo(() => renderDraftText(draft), [draft]);
-  const warning = editionSizeWarning(chosen.length);
+  const warning = editionSizeWarningFor(chosen);
 
   function toggle(id: string) {
     setCopyMessage("");
@@ -56,7 +58,8 @@ export function NewsletterBuilder({ concerts, defaultIds, siteUrl }: Props) {
       <fieldset>
         <legend className="text-xl font-semibold">Conciertos de esta edición</legend>
         <p className="mt-1 text-base text-muted">
-          Se proponen los de la semana, los mismos que muestra la agenda. Puedes quitar o agregar.
+          Se proponen los mismos que muestra el sitio: la semana, &quot;Pronto&quot; si hay pocos y los eventos &quot;Vale el viaje&quot;.
+          Puedes quitar o agregar.
         </p>
         {concerts.length === 0 ? (
           <p className="mt-4 text-lg">No hay conciertos próximos. Agrega alguno primero.</p>
@@ -74,7 +77,15 @@ export function NewsletterBuilder({ concerts, defaultIds, siteUrl }: Props) {
                 <label htmlFor={`pick-${concert.id}`} className="text-base">
                   <span className="font-semibold">{concert.artist}</span>
                   {concert.isFeatured && <span className="ml-2 font-semibold text-accent">(recomendado)</span>}
-                  <span className="block text-muted">{formatConcertWhen(concert.startsAt)}</span>
+                  {groupOf(concert, now) !== "week" && (
+                    <span className="ml-2 font-semibold text-accent">({GROUP_LABELS[groupOf(concert, now)]})</span>
+                  )}
+                  <span className="block text-muted">
+                    {concert.isWorthTrip
+                      ? formatDateRange(concert.startsAt, concert.endsOn)
+                      : formatConcertWhen(concert.startsAt)}
+                    {localityLabel(concert) && ` · ${localityLabel(concert)}`}
+                  </span>
                 </label>
               </li>
             ))}

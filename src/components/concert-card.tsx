@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import featuredImage from "../../public/images/recomendado-violonchelo.jpg";
-import type { Concert } from "@/lib/concerts/types";
+import { venueWithLocality, type Concert } from "@/lib/concerts/types";
 import { formatConcertTime, formatDateBlock } from "@/lib/concerts/week-window";
 
 function Actions({ concert, onDark = false }: { concert: Concert; onDark?: boolean }) {
@@ -61,7 +61,7 @@ export function FeaturedConcert({ concert }: { concert: Concert }) {
           </Link>
         </h3>
         <p className="mt-4 text-xl text-cream/90">{concert.summary}</p>
-        <p className="mt-3 text-lg text-haze">{concert.venue}</p>
+        <p className="mt-3 text-lg text-haze">{venueWithLocality(concert)}</p>
         <Actions concert={concert} onDark />
       </div>
     </article>
@@ -93,7 +93,7 @@ export function ConcertCard({ concert, index }: { concert: Concert; index: numbe
         <p className="mt-3 text-lg text-ink/85">{concert.summary}</p>
         <p className="mt-2 text-lg text-sepia">
           <span className="sr-only">{formatConcertTime(concert.startsAt)} h · </span>
-          {concert.venue}
+          {venueWithLocality(concert)}
         </p>
         <Actions concert={concert} />
       </div>

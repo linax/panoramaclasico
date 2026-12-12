@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { formatWeekRange, getWeekWindow, inWeekWindow, santiagoParts } from "@/lib/concerts/week-window";
+import {
+  eventEndsAt,
+  formatDateRange,
+  formatSoonRange,
+  formatWeekRange,
+  getSoonWindow,
+  getWeekWindow,
+  hasEnded,
+  inWeekWindow,
+  santiagoParts,
+} from "@/lib/concerts/week-window";
 
 // Todas las instantes se dan en UTC; Santiago es UTC-3 en verano y UTC-4 en invierno.
 
@@ -69,5 +79,58 @@ describe("formatWeekRange", () => {
 
   it("nombra ambos meses cuando la semana cruza de mes", () => {
     expect(formatWeekRange(new Date("2026-12-29T15:00:00Z"))).toBe("29 de diciembre al 4 de enero");
+  });
+});
+
+describe("getSoonWindow", () => {
+  it("son los 7 dias de calendario que siguen a la semana", () => {
+    const now = new Date("2026-07-10T19:00:00Z");
+    const soon = getSoonWindow(now);
+    expect(soon.start.getTime()).toBe(getWeekWindow(now).end.getTime());
+    expect(santiagoParts(soon.start)).toMatchObject({ date: "2026-07-17", hour: 0 });
+    expect(santiagoParts(soon.end)).toMatchObject({ date: "2026-07-24", hour: 0 });
+    expect(formatSoonRange(now)).toBe("17 al 23 de julio");
+  });
+
+  it("empieza en el primer instante del dia cuando la medianoche no existe por el cambio de horario", () => {
+    const soon = getSoonWindow(new Date("2026-08-30T12:00:00Z"));
+    expect(santiagoParts(soon.start).date).toBe("2026-09-06");
+    expect(santiagoParts(new Date(soon.start.getTime() - 1)).date).toBe("2026-09-05");
+    // La ventana atraviesa el salto de horario: dura 167 h y termina en la medianoche del 13, no a las 01:00.
+    expect(santiagoParts(soon.end)).toMatchObject({ date: "2026-09-13", hour: 0, minute: 0 });
+    expect((soon.end.getTime() - soon.start.getTime()) / 3_600_000).toBe(167);
+  });
+});
+
+describe("formatDateRange", () => {
+  const start = new Date("2026-07-20T23:00:00Z"); // lunes 20 de julio, 19:00 Santiago
+
+  it("escribe el dia cuando no hay ultimo dia o es el mismo dia", () => {
+    expect(formatDateRange(start, null)).toBe("lunes 20 de julio");
+    expect(formatDateRange(start, "2026-07-20")).toBe("lunes 20 de julio");
+  });
+
+  it("nombra el mes una vez dentro de un mes y ambos al cruzar", () => {
+    expect(formatDateRange(start, "2026-07-25")).toBe("20 al 25 de julio");
+    expect(formatDateRange(start, "2026-08-03")).toBe("20 de julio al 3 de agosto");
+  });
+});
+
+describe("hasEnded", () => {
+  const start = new Date("2026-07-20T23:00:00Z"); // 19:00 Santiago
+
+  it("Covers AE2. un evento de varios dias sigue vigente hasta el fin de su ultimo dia en Santiago", () => {
+    expect(hasEnded(start, "2026-07-25", new Date("2026-07-22T15:00:00Z"))).toBe(false);
+    expect(hasEnded(start, "2026-07-25", new Date("2026-07-26T03:59:59Z"))).toBe(false); // 25 jul 23:59:59 Santiago
+    expect(hasEnded(start, "2026-07-25", new Date("2026-07-26T04:00:00Z"))).toBe(true); // 26 jul 00:00 Santiago
+  });
+
+  it("un evento sin ultimo dia dura el dia de su inicio", () => {
+    expect(hasEnded(start, null, new Date("2026-07-21T03:59:00Z"))).toBe(false);
+    expect(hasEnded(start, null, new Date("2026-07-21T04:00:00Z"))).toBe(true);
+  });
+
+  it("ignora un ultimo dia anterior al de inicio", () => {
+    expect(eventEndsAt(start, "2026-07-01").getTime()).toBe(eventEndsAt(start, null).getTime());
   });
 });

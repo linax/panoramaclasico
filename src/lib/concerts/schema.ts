@@ -1,8 +1,16 @@
-import { fromSantiagoInputValue } from "./week-window";
+import { slugify } from "./slug";
+import { fromSantiagoInputValue, parseIsoDay, santiagoParts } from "./week-window";
 
 export const SUMMARY_MAX = 280;
 const ARTIST_MAX = 120;
 const VENUE_MAX = 160;
+const CITY_MAX = 80;
+export const TRAVEL_TIME_MAX = 60;
+
+/** Valor de la lista de localidades que abre el campo para escribir una nueva (ampliacion KTD5). */
+export const OTHER_CITY = "__otra__";
+
+export type CityChoice = { kind: "existing"; slug: string } | { kind: "new"; slug: string; name: string };
 
 export type ConcertInput = {
   artist: string;
@@ -11,9 +19,23 @@ export type ConcertInput = {
   venue: string;
   linkUrl: string | null;
   isFeatured: boolean;
+  city: CityChoice;
+  isWorthTrip: boolean;
+  /** Ultimo dia de un evento de varios dias, "AAAA-MM-DD". */
+  endsOn: string | null;
+  travelTime: string | null;
 };
 
-export type ConcertField = "artist" | "summary" | "startsAt" | "venue" | "linkUrl";
+export type ConcertField =
+  | "artist"
+  | "summary"
+  | "startsAt"
+  | "venue"
+  | "linkUrl"
+  | "city"
+  | "isFeatured"
+  | "endsOn"
+  | "travelTime";
 export type ConcertErrors = Partial<Record<ConcertField, string>>;
 
 export type RawConcertForm = {
@@ -23,7 +45,19 @@ export type RawConcertForm = {
   venue?: string;
   linkUrl?: string;
   isFeatured?: string;
+  citySlug?: string;
+  newCity?: string;
+  isWorthTrip?: string;
+  endsOn?: string;
+  travelTime?: string;
 };
+
+function isValidIsoDay(value: string): boolean {
+  const parsed = parseIsoDay(value);
+  if (!parsed) return false;
+  const date = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day));
+  return date.getUTCFullYear() === parsed.year && date.getUTCMonth() === parsed.month - 1 && date.getUTCDate() === parsed.day;
+}
 
 export function parseConcertForm(
   raw: RawConcertForm,
@@ -59,10 +93,45 @@ export function parseConcertForm(
     }
   }
 
-  if (Object.keys(errors).length > 0 || !startsAt) return { ok: false, errors };
+  let city: CityChoice | null = null;
+  const citySlug = (raw.citySlug ?? "").trim();
+  if (citySlug === OTHER_CITY) {
+    const name = (raw.newCity ?? "").trim().replace(/\s+/g, " ");
+    const slug = slugify(name);
+    if (!name) errors.city = "Escribe el nombre de la localidad.";
+    else if (name.length > CITY_MAX) errors.city = `El nombre de la localidad puede tener hasta ${CITY_MAX} caracteres.`;
+    else if (!slug) errors.city = "El nombre de la localidad debe tener letras o números.";
+    else city = { kind: "new", slug, name };
+  } else if (/^[a-z0-9]+(-[a-z0-9]+)*$/.test(citySlug)) {
+    city = { kind: "existing", slug: citySlug };
+  } else {
+    errors.city = "Elige la localidad del concierto.";
+  }
+
+  const isWorthTrip = raw.isWorthTrip === "on";
+  const isFeatured = raw.isFeatured === "on";
+  let endsOn: string | null = null;
+  let travelTime: string | null = null;
+  if (isWorthTrip) {
+    travelTime = (raw.travelTime ?? "").trim();
+    if (!travelTime) errors.travelTime = "Escribe cuánto se demora llegar desde Valdivia, por ejemplo 2 h 30 min en auto.";
+    else if (travelTime.length > TRAVEL_TIME_MAX) {
+      errors.travelTime = `El tiempo de viaje puede tener hasta ${TRAVEL_TIME_MAX} caracteres.`;
+    }
+    const lastDay = (raw.endsOn ?? "").trim();
+    if (lastDay) {
+      if (!isValidIsoDay(lastDay)) errors.endsOn = "Elige un día válido.";
+      else if (startsAt && lastDay < santiagoParts(startsAt).date) {
+        errors.endsOn = "El último día no puede ser anterior al día de inicio.";
+      } else endsOn = lastDay;
+    }
+    if (isFeatured) errors.isFeatured = "Un evento «Vale el viaje» no puede ser el recomendado de la semana.";
+  }
+
+  if (Object.keys(errors).length > 0 || !startsAt || !city) return { ok: false, errors };
 
   return {
     ok: true,
-    data: { artist, summary, startsAt, venue, linkUrl, isFeatured: raw.isFeatured === "on" },
+    data: { artist, summary, startsAt, venue, linkUrl, isFeatured, city, isWorthTrip, endsOn, travelTime },
   };
 }

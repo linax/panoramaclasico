@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import {
   cleanupData,
+  hasForeignConcertsInWindow,
+  isoDayIn,
   createTestAdmin,
   deleteTestUser,
   inDays,
@@ -63,6 +65,30 @@ test("con 3 conciertos muestra el aviso y deja generar el borrador igual; quitar
   await expect(page.getByTestId("draft-preview")).not.toContainText(`Artista M1 ${RUN}`);
   await page.getByLabel(new RegExp(`Artista M1 ${RUN}`)).check();
   await expect(page.getByTestId("draft-preview")).toContainText(`Artista M1 ${RUN}`);
+});
+
+test("Covers AE1. con pocos conciertos el borrador trae la semana, Pronto y Vale el viaje, cada grupo rotulado", async ({ page }) => {
+  test.skip(await hasForeignConcertsInWindow(), "Hay conciertos reales en la semana; no se puede controlar cuantos hay.");
+  for (let i = 1; i <= 2; i++) await seedConcert(`w${i}`, { startsAt: inDays(i), artist: `Artista W${i} ${RUN}` });
+  for (let i = 1; i <= 3; i++) await seedConcert(`p${i}`, { startsAt: inDays(8 + i), artist: `Artista P${i} ${RUN}` });
+  await seedConcert("v1", {
+    startsAt: inDays(20),
+    endsOn: isoDayIn(24),
+    isWorthTrip: true,
+    citySlug: "frutillar",
+    artist: `Festival V1 ${RUN}`,
+  });
+  await loginWithMagicLink(page, admin.email);
+  await page.goto("/admin/newsletter");
+
+  const preview = page.getByTestId("draft-preview");
+  for (const name of ["Esta semana", "Pronto", "Vale el viaje"]) {
+    await expect(preview.getByRole("heading", { name, level: 2 })).toBeVisible();
+  }
+  const text = await preview.innerText();
+  expect(text.indexOf(`Artista W1 ${RUN}`)).toBeLessThan(text.indexOf(`Artista P1 ${RUN}`));
+  expect(text.indexOf(`Artista P3 ${RUN}`)).toBeLessThan(text.indexOf(`Festival V1 ${RUN}`));
+  await expect(preview).toContainText("Desde Valdivia: 2 h 30 min en auto");
 });
 
 test("copiar muestra un aviso", async ({ page, context, browserName }) => {
