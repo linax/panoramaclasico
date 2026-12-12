@@ -7,12 +7,13 @@ import type { SubscribeState } from "@/lib/subscribers/subscribe";
 const initialState: SubscribeState = { status: "idle", message: "" };
 
 type Props = {
-  /** Identificador unico: la portada tiene dos formularios (hero y cierre). */
+  /** Identificador unico: una pagina puede tener mas de un formulario. */
   id: string;
   buttonLabel?: string;
 };
 
-export function SubscribeForm({ id, buttonLabel = "Quiero recibirlo" }: Props) {
+/** Formulario de suscripcion para fondos oscuros. */
+export function SubscribeForm({ id, buttonLabel = "Suscribirme gratis" }: Props) {
   const [state, formAction, pending] = useActionState(subscribeAction, initialState);
   const done = state.status === "success";
   const statusId = `${id}-status`;
@@ -21,7 +22,7 @@ export function SubscribeForm({ id, buttonLabel = "Quiero recibirlo" }: Props) {
     <form action={formAction} noValidate className="w-full" data-testid={`subscribe-${id}`}>
       {!done && (
         <>
-          <label htmlFor={`${id}-email`} className="block text-base font-semibold">
+          <label htmlFor={`${id}-email`} className="block text-base font-semibold text-cream">
             Tu correo
           </label>
           <div className="mt-2 flex flex-col gap-3 sm:flex-row">
@@ -35,7 +36,7 @@ export function SubscribeForm({ id, buttonLabel = "Quiero recibirlo" }: Props) {
               required
               aria-describedby={`${id}-consent ${statusId}`}
               aria-invalid={state.status === "error"}
-              className="min-h-12 w-full rounded-lg border border-[#8a7d70] bg-white px-4 text-base text-ink placeholder:text-muted"
+              className="min-h-14 w-full rounded-sm border border-cream/30 bg-cream px-5 text-base text-ink placeholder:text-sepia/80"
             />
             {/* Campo trampa: las personas no lo ven ni lo llenan. */}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
@@ -45,13 +46,13 @@ export function SubscribeForm({ id, buttonLabel = "Quiero recibirlo" }: Props) {
             <button
               type="submit"
               disabled={pending}
-              className="min-h-12 shrink-0 rounded-lg bg-accent px-6 text-base font-semibold text-white hover:bg-accent-dark disabled:cursor-wait disabled:opacity-70"
+              className="min-h-14 shrink-0 rounded-sm bg-gold px-7 text-base font-semibold text-night transition-colors hover:bg-gold-bright disabled:cursor-wait disabled:opacity-70"
             >
               {pending ? "Enviando…" : buttonLabel}
             </button>
           </div>
-          <p id={`${id}-consent`} className="mt-3 text-base text-muted">
-            Al suscribirte aceptas recibir un correo semanal con los conciertos. Puedes darte de baja cuando quieras.
+          <p id={`${id}-consent`} className="mt-3 text-base text-haze">
+            Un correo a la semana. Te das de baja cuando quieras.
           </p>
         </>
       )}
@@ -59,7 +60,7 @@ export function SubscribeForm({ id, buttonLabel = "Quiero recibirlo" }: Props) {
         id={statusId}
         role="status"
         aria-live="polite"
-        className={`mt-3 text-base font-medium ${state.status === "error" ? "text-[#9b1c1c]" : "text-[#14532d]"}`}
+        className={`mt-3 text-lg font-medium ${state.status === "error" ? "text-[#ffb4a6]" : "text-gold-bright"}`}
       >
         {state.message}
       </p>

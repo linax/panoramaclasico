@@ -1,38 +1,67 @@
+import Image from "next/image";
+import heroImage from "../../public/images/hero-violonchelo.jpg";
+import { formatWeekRange } from "@/lib/concerts/week-window";
 import { SubscribeForm } from "./subscribe-form";
 
 // Texto provisional: la administradora entrega el definitivo (ver Outstanding Questions del plan).
 export function Hero() {
   return (
-    <section aria-labelledby="hero-title" className="bg-[#f1e9dd]">
-      <div className="mx-auto grid max-w-5xl gap-10 px-5 py-12 md:grid-cols-2 md:items-center md:py-20">
-        <div>
-          <p className="text-base font-semibold uppercase tracking-wide text-accent">Valdivia</p>
-          <h1 id="hero-title" className="mt-2 text-4xl font-semibold md:text-5xl">
-            Música de cámara en tu ciudad, explicada en simple
+    <section aria-labelledby="hero-title" className="grain relative overflow-hidden bg-night text-cream">
+      <div aria-hidden="true" className="spotlight absolute -top-10 right-[-10%] h-[44rem] w-[34rem] md:right-[2%]" />
+      <p
+        aria-hidden="true"
+        className="absolute top-1/2 left-2 hidden -translate-y-1/2 -rotate-180 font-serif text-sm tracking-[0.4em] text-gold/60 uppercase [writing-mode:vertical-rl] lg:block"
+      >
+        Temporada de cámara · Valdivia
+      </p>
+
+      <div className="relative mx-auto grid max-w-6xl gap-12 px-5 pt-10 pb-16 md:grid-cols-12 md:items-end md:gap-10 md:pt-16 md:pb-24">
+        <div className="md:col-span-7">
+          <p className="text-sm font-semibold tracking-[0.14em] text-gold uppercase sm:text-base sm:tracking-[0.18em]">
+            Esta semana · {formatWeekRange()}
+          </p>
+          <h1
+            id="hero-title"
+            className="mt-6 text-[2.75rem] font-normal sm:text-7xl lg:text-[6.25rem]"
+            style={{ lineHeight: 0.95 }}
+          >
+            La música clásica de Valdivia,
+            <em className="mt-2 block text-gold sm:pl-[0.6em]">contada en simple.</em>
           </h1>
-          <p className="mt-5 text-xl">
-            No necesitas saber de música clásica. Cada semana te contamos qué conciertos hay en Valdivia, quién toca
-            y por qué vale la pena ir.
+          <p className="mt-8 max-w-xl text-xl text-haze">
+            No necesitas saber de música. Cada semana te contamos qué conciertos de cámara hay en la ciudad, quién
+            toca y por qué vale la pena ir.
           </p>
-          <ul className="mt-6 space-y-2 text-lg">
-            <li>Los conciertos de la semana, en un solo lugar.</li>
-            <li>Cada uno contado en una o dos líneas, sin tecnicismos.</li>
-            <li>Un correo semanal para no perderte ninguno.</li>
-          </ul>
-          <p className="mt-6">
-            <a
-              href="#agenda"
-              className="inline-flex min-h-11 items-center text-lg font-semibold text-accent underline underline-offset-4"
-            >
-              Ver los conciertos de esta semana ↓
-            </a>
-          </p>
+
+          <div className="mt-8 max-w-xl">
+            <SubscribeForm id="hero" />
+          </div>
+
+          <a
+            href="#agenda"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 text-lg font-semibold text-cream underline decoration-gold decoration-1 underline-offset-[7px] hover:decoration-2"
+          >
+            Ver los conciertos de esta semana <span aria-hidden="true">↓</span>
+          </a>
         </div>
-        <div className="rounded-2xl border border-line bg-card p-6 shadow-sm">
-          <h2 className="text-2xl font-semibold">Recibe los conciertos cada semana</h2>
-          <p className="mt-2 mb-5 text-base text-muted">Un correo corto, con lo mejor de la semana en Valdivia.</p>
-          <SubscribeForm id="hero" />
-        </div>
+
+        <figure className="relative mx-auto w-full max-w-sm md:col-span-5 md:max-w-none">
+          <div aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 border border-gold/50" />
+          <div className="duotone relative aspect-[3/4] overflow-hidden">
+            <Image
+              src={heroImage}
+              alt="Manos de una violonchelista tocando, en penumbra"
+              fill
+              priority
+              sizes="(min-width: 768px) 40vw, 90vw"
+              className="object-cover object-[30%_50%]"
+              placeholder="blur"
+            />
+          </div>
+          <figcaption className="mt-5 font-serif text-base text-haze italic">
+            Violonchelo, justo antes del primer acorde.
+          </figcaption>
+        </figure>
       </div>
     </section>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getWeekWindow, inWeekWindow, santiagoParts } from "@/lib/concerts/week-window";
+import { formatWeekRange, getWeekWindow, inWeekWindow, santiagoParts } from "@/lib/concerts/week-window";
 
 // Todas las instantes se dan en UTC; Santiago es UTC-3 en verano y UTC-4 en invierno.
 
@@ -59,5 +59,15 @@ describe("getWeekWindow", () => {
     const { start } = getWeekWindow(new Date("2026-09-06T12:00:00Z"));
     expect(santiagoParts(start).date).toBe("2026-09-06");
     expect(santiagoParts(new Date(start.getTime() - 1)).date).toBe("2026-09-05");
+  });
+});
+
+describe("formatWeekRange", () => {
+  it("nombra el mes una sola vez cuando la semana no cambia de mes", () => {
+    expect(formatWeekRange(new Date("2026-07-10T19:00:00Z"))).toBe("10 al 16 de julio");
+  });
+
+  it("nombra ambos meses cuando la semana cruza de mes", () => {
+    expect(formatWeekRange(new Date("2026-12-29T15:00:00Z"))).toBe("29 de diciembre al 4 de enero");
   });
 });

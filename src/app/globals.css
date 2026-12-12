@@ -1,21 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #faf7f2;
-  --color-ink: #1f1a17;
-  --color-muted: #5b5048;
-  --color-accent: #7a1f2b;
-  --color-accent-dark: #5e1620;
-  --color-line: #e3dacd;
+  /* Sala de noche: negro calido, terciopelo vino, luz dorada de escenario y papel crema. */
+  --color-night: #120e0d;
+  --color-night-soft: #1c1614;
+  --color-velvet: #4a1520;
+  --color-velvet-deep: #2a0b12;
+  --color-gold: #e3b46c;
+  --color-gold-bright: #f2cd8f;
+  --color-cream: #f5eddf;
+  /* Texto secundario sobre noche: contraste AAA. */
+  --color-haze: #c4b8a6;
+  /* Texto secundario sobre crema. */
+  --color-sepia: #5c4a3d;
+
+  /* Panel de administracion (tema claro). */
+  --color-paper: #fbf8f2;
   --color-card: #ffffff;
-  --font-serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --color-ink: #1d1714;
+  --color-muted: #5c514a;
+  --color-line: #e2d9cc;
+  --color-accent: #4a1520;
+  --color-accent-dark: #2a0b12;
+
+  --font-display: var(--font-bodoni), "Didot", "Bodoni 72", ui-serif, Georgia, serif;
+  --font-serif: var(--font-bodoni), "Didot", "Bodoni 72", ui-serif, Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 html {
   /* Base de 18 px o mas para lectura comoda (KTD10). */
   font-size: 112.5%;
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
@@ -24,20 +41,105 @@ body {
   font-family: var(--font-sans);
   line-height: 1.6;
   min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--font-serif);
-  line-height: 1.2;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+
+/* Grano de pelicula sobre las secciones oscuras. Decorativo. */
+.grain {
+  position: relative;
+  isolation: isolate;
+}
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Pliegues de telon de terciopelo. */
+.curtain {
+  background-color: var(--color-velvet-deep);
+  background-image:
+    radial-gradient(ellipse 60% 55% at 50% 0%, rgb(227 180 108 / 0.22), transparent 70%),
+    repeating-linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.38) 0px,
+      rgb(255 255 255 / 0.035) 34px,
+      rgb(0 0 0 / 0.3) 70px,
+      rgb(0 0 0 / 0.45) 96px
+    ),
+    linear-gradient(180deg, var(--color-velvet), var(--color-velvet-deep));
+}
+
+/* Foco: cono de luz que cae desde arriba. */
+.spotlight {
+  background: linear-gradient(180deg, rgb(242 205 143 / 0.32), rgb(242 205 143 / 0.05) 70%, transparent);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  filter: blur(18px);
+}
+
+/* Foto a dos tonos: sombras vino, luces doradas. */
+.duotone {
+  position: relative;
+  background: var(--color-velvet-deep);
+}
+.duotone img {
+  filter: grayscale(1) contrast(1.15) brightness(1.05);
+}
+.duotone::before,
+.duotone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.duotone::before {
+  background: var(--color-velvet);
+  mix-blend-mode: lighten;
+}
+.duotone::after {
+  background: var(--color-gold);
+  mix-blend-mode: multiply;
+}
+
+/* Entrada troquelada: muescas en la linea de corte. */
+.ticket {
+  --notch: 0.75rem;
+  --cut: 5.5rem;
+  -webkit-mask:
+    radial-gradient(circle var(--notch) at var(--cut) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--notch) at var(--cut) 0, transparent 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--notch) at var(--cut) 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+}
+@media (min-width: 640px) {
+  .ticket {
+    --cut: 8rem;
+  }
 }
 
 /* Foco visible para teclado y lectores (KTD10). */
 :focus-visible {
-  outline: 3px solid var(--color-accent);
+  outline: 3px solid var(--color-gold);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: 2px;
+}
+.on-light :focus-visible {
+  outline-color: var(--color-velvet);
 }
 
 /* Campos de 16 px o mas para que iOS no haga zoom al enfocar (KTD10). */
@@ -48,9 +150,11 @@ textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   * {
     animation: none !important;
     transition: none !important;
-    scroll-behavior: auto !important;
   }
 }

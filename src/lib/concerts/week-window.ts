@@ -102,6 +102,34 @@ export function formatConcertTime(startsAt: Date): string {
   return timeFormatter.format(startsAt);
 }
 
+const blockFormatter = new Intl.DateTimeFormat("es-CL", {
+  timeZone: TIME_ZONE,
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+
+/** Partes para mostrar la fecha como en un afiche: { weekday: "sáb", day: "12", month: "dic" }. */
+export function formatDateBlock(startsAt: Date): { weekday: string; day: string; month: string } {
+  const parts: Record<string, string> = {};
+  for (const part of blockFormatter.formatToParts(startsAt)) parts[part.type] = part.value;
+  const clean = (s = "") => s.replace(".", "");
+  return { weekday: clean(parts.weekday), day: parts.day ?? "", month: clean(parts.month) };
+}
+
+const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** Rango de la ventana de 7 dias. Ej.: "11 al 17 de diciembre" o "29 de diciembre al 4 de enero". */
+export function formatWeekRange(now: Date = new Date()): string {
+  const { start, end } = getWeekWindow(now);
+  const first = santiagoParts(start);
+  const last = santiagoParts(new Date(end.getTime() - 1));
+  const lastLabel = `${last.day} de ${MONTHS[last.month - 1]}`;
+  return first.month === last.month
+    ? `${first.day} al ${lastLabel}`
+    : `${first.day} de ${MONTHS[first.month - 1]} al ${lastLabel}`;
+}
+
 /** Ej.: "Viernes 17 de julio, 19:30 h" (para textos fuera de la pagina, como el newsletter). */
 export function formatConcertWhen(startsAt: Date): string {
   const day = formatConcertDay(startsAt);

@@ -1,7 +1,8 @@
 import { Agenda } from "@/components/agenda";
+import { ClosingSubscribe } from "@/components/closing-subscribe";
 import { Hero } from "@/components/hero";
-import { SubscribeForm } from "@/components/subscribe-form";
 import { sortAgenda } from "@/lib/concerts/agenda";
+import { demoConcerts, demoConcertsEnabled } from "@/lib/concerts/demo";
 import { getWeekConcerts } from "@/lib/concerts/queries";
 import type { Concert } from "@/lib/concerts/types";
 
@@ -12,7 +13,7 @@ export default async function HomePage() {
   let concerts: Concert[] = [];
   let failed = false;
   try {
-    concerts = sortAgenda(await getWeekConcerts());
+    concerts = sortAgenda(demoConcertsEnabled() ? demoConcerts() : await getWeekConcerts());
   } catch (error) {
     console.error(error);
     failed = true;
@@ -22,19 +23,7 @@ export default async function HomePage() {
     <main>
       <Hero />
       <Agenda concerts={concerts} failed={failed} />
-      <section aria-labelledby="closing-title" className="mx-auto mt-16 max-w-3xl px-5">
-        <div className="rounded-2xl border border-line bg-card p-6 text-center shadow-sm md:p-10">
-          <h2 id="closing-title" className="text-3xl font-semibold">
-            No te pierdas ninguno
-          </h2>
-          <p className="mt-3 mb-6 text-lg">
-            Deja tu correo y cada semana te contamos qué conciertos hay en Valdivia.
-          </p>
-          <div className="mx-auto max-w-xl text-left">
-            <SubscribeForm id="cierre" />
-          </div>
-        </div>
-      </section>
+      <ClosingSubscribe />
     </main>
   );
 }

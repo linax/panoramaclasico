@@ -1,4 +1,5 @@
 import { createPublicClient } from "@/lib/supabase/server";
+import { demoConcerts, demoConcertsEnabled } from "./demo";
 import { CONCERT_COLUMNS, toConcert, type Concert, type ConcertRow } from "./types";
 import { getWeekWindow } from "./week-window";
 
@@ -41,6 +42,7 @@ export async function getConcertsByIds(ids: string[]): Promise<Concert[]> {
 
 /** Ficha de un concierto por su direccion. Devuelve null si no existe. Sigue disponible cuando ya paso (R6). */
 export async function getConcertBySlug(slug: string): Promise<Concert | null> {
+  if (demoConcertsEnabled()) return demoConcerts().find((c) => c.slug === slug) ?? null;
   const { data, error } = await createPublicClient()
     .from("concerts")
     .select(CONCERT_COLUMNS)

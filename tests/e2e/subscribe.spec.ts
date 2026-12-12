@@ -11,7 +11,7 @@ test.describe("suscripcion", () => {
     await page.goto("/");
     const form = page.getByTestId("subscribe-hero");
     await form.getByLabel("Tu correo").fill(email);
-    await form.getByRole("button", { name: "Quiero recibirlo" }).click();
+    await form.getByRole("button", { name: "Suscribirme gratis" }).click();
     await expect(form.getByRole("status")).toContainText("Ya estás en la lista");
     const { data } = await service.from("subscribers").select("email").eq("email", email);
     expect(data).toHaveLength(1);
@@ -21,7 +21,7 @@ test.describe("suscripcion", () => {
     await page.goto("/");
     const form = page.getByTestId("subscribe-hero");
     await form.getByLabel("Tu correo").fill("esto-no-es-un-correo");
-    await form.getByRole("button", { name: "Quiero recibirlo" }).click();
+    await form.getByRole("button", { name: "Suscribirme gratis" }).click();
     await expect(form.getByRole("status")).toContainText("nombre@ejemplo.com");
     const { data } = await service.from("subscribers").select("email").like("email", "esto-no-es%");
     expect(data ?? []).toHaveLength(0);
@@ -32,13 +32,13 @@ test.describe("suscripcion", () => {
     await page.goto("/");
     const form = page.getByTestId("subscribe-hero");
     await form.getByLabel("Tu correo").fill(email.toUpperCase());
-    await form.getByRole("button", { name: "Quiero recibirlo" }).click();
+    await form.getByRole("button", { name: "Suscribirme gratis" }).click();
     await expect(form.getByRole("status")).toContainText("Ya estás en la lista");
 
     await page.goto("/");
     const again = page.getByTestId("subscribe-cierre");
     await again.getByLabel("Tu correo").fill(`  ${email}  `);
-    await again.getByRole("button", { name: "Quiero recibirlo" }).click();
+    await again.getByRole("button", { name: "Suscribirme gratis" }).click();
     await expect(again.getByRole("status")).toContainText("Ya estás en la lista");
 
     const { data } = await service.from("subscribers").select("email").eq("email", email);
@@ -50,9 +50,9 @@ test.describe("suscripcion", () => {
     const hero = page.getByTestId("subscribe-hero");
     const closing = page.getByTestId("subscribe-cierre");
     await hero.getByLabel("Tu correo").fill(`${emailPrefix}hero@example.com`);
-    await hero.getByRole("button", { name: "Quiero recibirlo" }).click();
+    await hero.getByRole("button", { name: "Suscribirme gratis" }).click();
     await expect(hero.getByRole("status")).toContainText("Ya estás en la lista");
     await expect(closing.getByRole("status")).toHaveText("");
-    await expect(closing.getByRole("button", { name: "Quiero recibirlo" })).toBeVisible();
+    await expect(closing.getByRole("button", { name: "Suscribirme gratis" })).toBeVisible();
   });
 });

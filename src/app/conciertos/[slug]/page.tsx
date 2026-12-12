@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { SubscribeForm } from "@/components/subscribe-form";
 import { getConcertBySlug } from "@/lib/concerts/queries";
 import type { Concert } from "@/lib/concerts/types";
-import { formatConcertDay, formatConcertTime, hasPassed } from "@/lib/concerts/week-window";
+import { formatConcertDay, formatConcertTime, formatDateBlock, hasPassed } from "@/lib/concerts/week-window";
 
 export const dynamic = "force-dynamic";
 
@@ -30,12 +30,12 @@ export default async function ConcertPage({ params }: Params) {
   } catch (error) {
     console.error(error);
     return (
-      <main className="mx-auto max-w-3xl px-5 py-12">
-        <p role="alert" className="rounded-2xl border border-line bg-card p-6 text-lg">
+      <main className="grain bg-night px-5 py-16 text-cream">
+        <p role="alert" className="mx-auto max-w-3xl border border-cream/20 bg-night-soft p-6 text-lg">
           No pudimos cargar este concierto en este momento. Inténtalo de nuevo en unos minutos.
         </p>
-        <p className="mt-6">
-          <Link href="/#agenda" className="text-lg font-semibold text-accent underline underline-offset-4">
+        <p className="mx-auto mt-6 max-w-3xl">
+          <Link href="/#agenda" className="text-lg font-semibold text-gold underline underline-offset-4">
             Volver a la agenda
           </Link>
         </p>
@@ -45,64 +45,80 @@ export default async function ConcertPage({ params }: Params) {
   if (!concert) notFound();
 
   const past = hasPassed(concert.startsAt);
+  const { weekday, day, month } = formatDateBlock(concert.startsAt);
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
-      <p>
-        <Link href="/#agenda" className="inline-flex min-h-11 items-center text-lg font-semibold text-accent underline underline-offset-4">
-          ← Volver a la agenda
-        </Link>
-      </p>
+    <main className="grain bg-night text-cream">
+      <div className="mx-auto max-w-3xl px-5 pt-8 pb-20">
+        <p>
+          <Link
+            href="/#agenda"
+            className="inline-flex min-h-11 items-center text-lg font-semibold text-gold underline decoration-1 underline-offset-[6px]"
+          >
+            ← Volver a la agenda
+          </Link>
+        </p>
 
-      <article className="mt-4">
-        {concert.isFeatured && !past && (
-          <p className="mb-3 inline-block rounded-full bg-accent px-3 py-1 text-base font-semibold text-white">
-            Recomendado de la semana
-          </p>
-        )}
-        <h1 className="text-4xl font-semibold">{concert.artist}</h1>
-        {past && (
-          <p role="note" className="mt-4 rounded-lg border border-line bg-[#f1e9dd] px-4 py-3 text-lg font-medium">
-            Este concierto ya se realizó.
-          </p>
-        )}
-        <p className="mt-5 text-xl">{concert.summary}</p>
-        <dl className="mt-6 space-y-2 text-xl">
-          <div>
-            <dt className="text-base font-semibold text-muted">Cuándo</dt>
-            <dd>
-              <time dateTime={concert.startsAt.toISOString()} className="capitalize">
-                {formatConcertDay(concert.startsAt)}
-              </time>
-              , {formatConcertTime(concert.startsAt)} h
-            </dd>
-          </div>
-          <div>
-            <dt className="text-base font-semibold text-muted">Dónde</dt>
-            <dd>{concert.venue}</dd>
-          </div>
-        </dl>
-        {concert.linkUrl && !past && (
-          <p className="mt-8">
-            <a
-              href={concert.linkUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-12 items-center rounded-lg bg-accent px-6 text-lg font-semibold text-white hover:bg-accent-dark"
-            >
-              Entradas e información<span className="sr-only"> (se abre en otra pestaña)</span>
-            </a>
-          </p>
-        )}
-      </article>
+        <article className="mt-8">
+          {concert.isFeatured && !past && (
+            <p className="mb-6 inline-block -rotate-2 border-2 border-gold px-3 py-1 font-serif text-lg text-gold italic">
+              ★ Recomendado de la semana
+            </p>
+          )}
+          <h1 className="text-5xl md:text-7xl">{concert.artist}</h1>
+          {past && (
+            <p role="note" className="mt-6 border-l-4 border-gold bg-night-soft px-5 py-4 text-lg font-medium">
+              Este concierto ya se realizó.
+            </p>
+          )}
+          <p className="mt-6 text-2xl text-cream/90">{concert.summary}</p>
 
-      <section aria-labelledby="ficha-subscribe" className="mt-12 rounded-2xl border border-line bg-card p-6 shadow-sm">
-        <h2 id="ficha-subscribe" className="text-2xl font-semibold">
-          {past ? "Entérate del próximo" : "Recibe más conciertos como este"}
-        </h2>
-        <p className="mt-2 mb-5 text-lg">Un correo semanal con los conciertos de Valdivia.</p>
-        <SubscribeForm id="ficha" />
-      </section>
+          <div className="ticket on-light mt-10 flex bg-cream text-ink">
+            <div className="flex w-[5.5rem] shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-ink/25 py-6 text-center leading-none sm:w-32">
+              <span className="text-sm font-bold tracking-[0.2em] text-velvet uppercase">{weekday}</span>
+              <span className="mt-2 font-serif text-5xl sm:text-6xl">{day}</span>
+              <span className="mt-2 text-base font-medium text-sepia">{month}</span>
+            </div>
+            <dl className="min-w-0 flex-1 space-y-4 p-5 text-xl sm:p-8">
+              <div>
+                <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Cuándo</dt>
+                <dd className="mt-1">
+                  <time dateTime={concert.startsAt.toISOString()} className="capitalize">
+                    {formatConcertDay(concert.startsAt)}
+                  </time>
+                  , {formatConcertTime(concert.startsAt)} h
+                </dd>
+              </div>
+              <div>
+                <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Dónde</dt>
+                <dd className="mt-1">{concert.venue}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {concert.linkUrl && !past && (
+            <p className="mt-8">
+              <a
+                href={concert.linkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-14 items-center gap-2 rounded-sm bg-gold px-7 text-lg font-semibold text-night hover:bg-gold-bright"
+              >
+                Entradas e información <span aria-hidden="true">↗</span>
+                <span className="sr-only"> (se abre en otra pestaña)</span>
+              </a>
+            </p>
+          )}
+        </article>
+
+        <section aria-labelledby="ficha-subscribe" className="mt-16 border-t border-cream/15 pt-10">
+          <h2 id="ficha-subscribe" className="text-4xl">
+            {past ? "Entérate del próximo" : "Recibe más conciertos como este"}
+          </h2>
+          <p className="mt-3 mb-6 text-lg text-haze">Un correo semanal con los conciertos de Valdivia.</p>
+          <SubscribeForm id="ficha" />
+        </section>
+      </div>
     </main>
   );
 }
