@@ -16,6 +16,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function capitalizeFirst(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
 type Params = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -94,8 +98,8 @@ export default async function ConcertPage({ params }: Params) {
                 <dt className="text-sm font-semibold tracking-[0.2em] text-sepia uppercase">Cuándo</dt>
                 <dd className="mt-1">
                   {concert.isWorthTrip ? (
-                    <time dateTime={concert.startsAt.toISOString()} className="capitalize">
-                      {formatDateRange(concert.startsAt, concert.endsOn)}
+                    <time dateTime={concert.startsAt.toISOString()}>
+                      {capitalizeFirst(formatDateRange(concert.startsAt, concert.endsOn))}
                     </time>
                   ) : (
                     <>
