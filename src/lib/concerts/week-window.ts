@@ -43,7 +43,7 @@ export function santiagoParts(instant: Date): SantiagoParts {
 }
 
 /** Primer instante en que el calendario de Santiago marca el dia dado (medianoche, o el salto de horario). */
-function startOfSantiagoDay(year: number, month: number, day: number): Date {
+export function startOfSantiagoDay(year: number, month: number, day: number): Date {
   // Santiago esta en UTC-3 o UTC-4, asi que su medianoche cae entre las 02:00 y las 05:00 UTC.
   const target = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   for (let hour = 2; hour <= 5; hour++) {
@@ -119,15 +119,56 @@ export function formatDateBlock(startsAt: Date): { weekday: string; day: string;
 
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-/** Rango de la ventana de 7 dias. Ej.: "11 al 17 de diciembre" o "29 de diciembre al 4 de enero". */
-export function formatWeekRange(now: Date = new Date()): string {
-  const { start, end } = getWeekWindow(now);
-  const first = santiagoParts(start);
-  const last = santiagoParts(new Date(end.getTime() - 1));
+/** Rango de dias de calendario. Ej.: "11 al 17 de diciembre" o "29 de diciembre al 4 de enero". */
+function formatDayRange(first: { day: number; month: number }, last: { day: number; month: number }): string {
   const lastLabel = `${last.day} de ${MONTHS[last.month - 1]}`;
   return first.month === last.month
     ? `${first.day} al ${lastLabel}`
     : `${first.day} de ${MONTHS[first.month - 1]} al ${lastLabel}`;
+}
+
+/** Rango de la ventana de 7 dias. Ej.: "11 al 17 de diciembre". */
+export function formatWeekRange(now: Date = new Date()): string {
+  const { start, end } = getWeekWindow(now);
+  return formatDayRange(santiagoParts(start), santiagoParts(new Date(end.getTime() - 1)));
+}
+
+/** Los 7 dias que siguen a la semana, para el grupo "Pronto" (ampliacion KTD6): [start, end). */
+export function getSoonWindow(now: Date = new Date()): { start: Date; end: Date } {
+  const { end: start } = getWeekWindow(now);
+  const first = santiagoParts(start);
+  const later = new Date(Date.UTC(first.year, first.month - 1, first.day + WINDOW_DAYS));
+  const end = startOfSantiagoDay(later.getUTCFullYear(), later.getUTCMonth() + 1, later.getUTCDate());
+  return { start, end };
+}
+
+/** Rango del grupo "Pronto". Ej.: "18 al 24 de diciembre". */
+export function formatSoonRange(now: Date = new Date()): string {
+  const { start, end } = getSoonWindow(now);
+  return formatDayRange(santiagoParts(start), santiagoParts(new Date(end.getTime() - 1)));
+}
+
+/** Fecha de un evento: un dia ("viernes 17 de julio") o un rango ("20 al 25 de enero"). `endsOn` es "AAAA-MM-DD". */
+export function formatDateRange(startsAt: Date, endsOn: string | null): string {
+  const first = santiagoParts(startsAt);
+  const match = endsOn ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsOn) : null;
+  if (!match || match[0] <= first.date) return formatConcertDay(startsAt);
+  return formatDayRange(first, { day: Number(match[3]), month: Number(match[2]) });
+}
+
+/** Instante en que termina un evento: el fin de su ultimo dia en Santiago (ampliacion KTD7). */
+export function eventEndsAt(startsAt: Date, endsOn: string | null): Date {
+  const match = endsOn ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endsOn) : null;
+  const first = santiagoParts(startsAt);
+  const lastDate = match && match[0] > first.date ? match : null;
+  const [year, month, day] = lastDate ? [Number(lastDate[1]), Number(lastDate[2]), Number(lastDate[3])] : [first.year, first.month, first.day];
+  const next = new Date(Date.UTC(year, month - 1, day + 1));
+  return startOfSantiagoDay(next.getUTCFullYear(), next.getUTCMonth() + 1, next.getUTCDate());
+}
+
+/** Verdadero cuando el evento ya termino su ultimo dia. */
+export function hasEnded(startsAt: Date, endsOn: string | null, now: Date = new Date()): boolean {
+  return now.getTime() >= eventEndsAt(startsAt, endsOn).getTime();
 }
 
 /** Ej.: "Viernes 17 de julio, 19:30 h" (para textos fuera de la pagina, como el newsletter). */

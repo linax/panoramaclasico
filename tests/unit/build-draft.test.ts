@@ -10,6 +10,11 @@ function concert(slug: string, startsAt: string, extra: Partial<Concert> = {}): 
   return {
     id: slug,
     cityId: "c",
+    citySlug: "valdivia",
+    cityName: "Valdivia",
+    isWorthTrip: false,
+    endsOn: null,
+    travelTime: null,
     slug,
     artist: `Artista ${slug}`,
     summary: `Resumen de ${slug}.`,

@@ -12,8 +12,20 @@ function at(daysAhead: number, hour: number, minute = 0): Date {
   return d;
 }
 
+function isoDay(daysAhead: number): string {
+  const d = at(daysAhead, 12);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export function demoConcerts(): Concert[] {
-  const base = { cityId: "demo" };
+  const base = {
+    cityId: "demo",
+    citySlug: "valdivia",
+    cityName: "Valdivia",
+    isWorthTrip: false,
+    endsOn: null,
+    travelTime: null,
+  };
   return [
     {
       ...base,
@@ -57,6 +69,35 @@ export function demoConcerts(): Concert[] {
       startsAt: at(5, 12, 30),
       venue: "Museo de Arte Contemporáneo",
       linkUrl: "https://example.com",
+      isFeatured: false,
+    },
+    {
+      ...base,
+      id: "demo-5",
+      citySlug: "panguipulli",
+      cityName: "Panguipulli",
+      slug: "trio-del-lago-demo",
+      artist: "Trío del Lago",
+      summary: "Música de cámara a orillas del lago, con vista a los volcanes.",
+      startsAt: at(3, 19),
+      venue: "Iglesia de Panguipulli",
+      linkUrl: "https://example.com",
+      isFeatured: false,
+    },
+    {
+      ...base,
+      id: "demo-6",
+      citySlug: "frutillar",
+      cityName: "Frutillar",
+      slug: "semanas-musicales-demo",
+      artist: "Semanas Musicales de Frutillar",
+      summary: "Dos semanas de orquestas y solistas frente al lago Llanquihue. Vale la pena planearlo con tiempo.",
+      startsAt: at(20, 19),
+      endsOn: isoDay(25),
+      travelTime: "2 h 30 min en auto",
+      isWorthTrip: true,
+      venue: "Teatro del Lago",
+      linkUrl: "https://example.com/semanas-musicales",
       isFeatured: false,
     },
   ];
